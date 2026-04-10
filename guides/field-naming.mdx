@@ -1,0 +1,72 @@
+---
+title: "Field naming conventions and known anomalies"
+description: "Field naming conventions and anomalies across Patrimonio Municipal collections: trailing spaces, accented uppercase letters, and typos you must copy exactly."
+---
+
+Field names in the Patrimonio Municipal database come directly from the original municipal inventory system and were imported as-is into MongoDB. This means the API reflects the source data exactly, including inconsistencies that accumulated over years of data entry. Understanding these conventions is essential: a query or POST body that uses an incorrect field name will silently store or retrieve nothing, with no error to guide you.
+
+## Two naming conventions
+
+The six asset collections split into two groups based on how their field names are styled.
+
+**UPPERCASE style** — used by `muebles`, `computo`, and `control`:
+
+```
+"NOMBRE DEL RESGUARDANTE"
+"UNIDAD ADMINISTRATIVA"
+"CONDICIÓN FÍSICA DEL BIEN"
+"DESCRIPCIÓN FÍSICA DEL BIEN"
+```
+
+**CamelCase style** — used by `inmuebles`, `vehiculos`, and `balistico`:
+
+```
+"Nombre del Resguardante"
+"Uso o destino"
+"Forma de adquisición"
+"Descripción del bien inmueble"
+```
+
+When you build query filters, projections, or request bodies, match the exact style of the target collection. Mixing conventions — for example, using `"nombre del resguardante"` on a muebles record — will not match anything.
+
+## Known field anomalies
+
+<Warning>
+The fields in the table below deviate from their expected names due to trailing spaces, unusual accent placement, or original data-entry typos. You must use the exact names shown in the "Exact name to use" column in every query, filter, projection, and request body. There is no normalization layer in the API.
+</Warning>
+
+| Field | Collection | Anomaly | Exact name to use |
+|-------|-----------|---------|------------------|
+| Fecha de adquisición | `muebles` | Trailing space | `"FECHA DE ADQUISICIÓN "` |
+| Condición física del bien | `computo` | Trailing space | `"CONDICIÓN FÍSICA DEL BIEN "` |
+| Clave | `vehiculos` | Trailing space | `"CLAVE "` |
+| Matrícula | `vehiculos` | Uppercase Í with accent | `"MatrÍcula"` |
+| Observaciones | `control` | Accented Ó (original typo) | `"OBSERVACIÓNES"` |
+| Fecha de adquisición/movimiento | `inmuebles` | Unix timestamp in milliseconds, not a date string | Use `new Date(value)` to convert |
+
+## POST body example for muebles
+
+The following shows a correct request body for creating a muebles record. Note the trailing space on `"FECHA DE ADQUISICIÓN "` — this must be present.
+
+```json
+{
+  "NO. DE RESGUARDO": 999,
+  "NO. DE INVENTARIO": 999,
+  "CLAVE ARMONIZADA": "5111-REM-001-99",
+  "NOMBRE DEL RESGUARDANTE": "ARTURO LOPEZ CASTILLO",
+  "UNIDAD ADMINISTRATIVA": "SISTEMAS",
+  "UBICACIÓN ACTUAL": "OFICINA SISTEMAS",
+  "DESCRIPCIÓN FÍSICA DEL BIEN": "SILLA ERGONÓMICA",
+  "MARCA": "TRUPER",
+  "MODELO": "S/M",
+  "NO. DE SERIE": "S/F",
+  "FACTURA O DOCUMENTO QUE AMPARA": "S/F",
+  "FECHA DE ADQUISICIÓN ": null,
+  "VALOR DE ADQUISICIÓN": 1200.00,
+  "CONDICIÓN FÍSICA DEL BIEN": "BUENO"
+}
+```
+
+<Note>
+The `"Fecha de adquisición /movimiento"` field in `inmuebles` stores a Unix timestamp in **milliseconds**, not a formatted date string. To convert it to a JavaScript `Date` object: `new Date(1113782400000)` → `2005-04-18T00:00:00.000Z`. When reading records, apply this conversion before displaying or comparing dates.
+</Note>

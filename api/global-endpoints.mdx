@@ -1,0 +1,244 @@
+---
+title: "Global endpoints: health check, stats, and search"
+description: "Reference for GET /, GET /api/stats, and GET /api/search — the three cross-collection endpoints of the Patrimonio Municipal REST API."
+---
+
+The Patrimonio Municipal API exposes three endpoints that operate outside any single collection. The root health check confirms the service is running and lists every available route. The `/api/stats` endpoint returns document counts across all seven collections in a single request. The `/api/search` endpoint runs a case-insensitive text search simultaneously across six collections and returns up to a configurable number of matches per collection.
+
+---
+
+## GET / — Health check
+
+Verify that the server is running and discover all registered API paths. This endpoint requires no authentication and returns `200 OK` immediately.
+
+### Parameters
+
+This endpoint accepts no query parameters.
+
+### Response fields
+
+<ResponseField name="success" type="boolean" required>
+  Always `true` on a successful response.
+</ResponseField>
+
+<ResponseField name="service" type="string" required>
+  Human-readable service name. Always `"Patrimonio Municipal — Microservicio"`.
+</ResponseField>
+
+<ResponseField name="version" type="string" required>
+  Semantic version of the running service. Currently `"1.0.0"`.
+</ResponseField>
+
+<ResponseField name="endpoints" type="object" required>
+  Map of collection names and global routes to their base paths.
+
+  <Expandable title="properties">
+    <ResponseField name="stats" type="string">Path for global statistics: `"GET /api/stats"`</ResponseField>
+    <ResponseField name="search" type="string">Path for global search: `"GET /api/search?q=texto"`</ResponseField>
+    <ResponseField name="muebles" type="string">Base path: `"/api/muebles"`</ResponseField>
+    <ResponseField name="computo" type="string">Base path: `"/api/computo"`</ResponseField>
+    <ResponseField name="balistico" type="string">Base path: `"/api/balistico"`</ResponseField>
+    <ResponseField name="inmuebles" type="string">Base path: `"/api/inmuebles"`</ResponseField>
+    <ResponseField name="vehiculos" type="string">Base path: `"/api/vehiculos"`</ResponseField>
+    <ResponseField name="control" type="string">Base path: `"/api/control"`</ResponseField>
+    <ResponseField name="catalogo" type="string">Base path: `"/api/catalogo"`</ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/
+```
+
+```json
+{
+  "success": true,
+  "service": "Patrimonio Municipal — Microservicio",
+  "version": "1.0.0",
+  "endpoints": {
+    "stats":     "GET /api/stats",
+    "search":    "GET /api/search?q=texto",
+    "muebles":   "/api/muebles",
+    "computo":   "/api/computo",
+    "balistico": "/api/balistico",
+    "inmuebles": "/api/inmuebles",
+    "vehiculos": "/api/vehiculos",
+    "control":   "/api/control",
+    "catalogo":  "/api/catalogo"
+  }
+}
+```
+
+---
+
+## GET /api/stats — Global statistics
+
+Returns the total document count across all seven collections, plus per-collection breakdowns. Use this endpoint to get a quick overview of the entire asset registry without querying each collection individually.
+
+<Note>
+  `total_bienes` is the sum of muebles, cómputo, balístico, inmuebles, parque vehicular, and bienes control. The `catalogo` collection is counted separately and intentionally excluded from the total because it stores classification codes, not physical assets.
+</Note>
+
+### Parameters
+
+This endpoint accepts no query parameters.
+
+### Response fields
+
+<ResponseField name="success" type="boolean" required>
+  Always `true` on a successful response.
+</ResponseField>
+
+<ResponseField name="data" type="object" required>
+  Container for all statistics.
+
+  <Expandable title="properties" defaultOpen={true}>
+    <ResponseField name="data.total_bienes" type="number">
+      Sum of all asset collections (muebles + cómputo + balístico + inmuebles + parque vehicular + bienes control). Excludes `catalogo`.
+    </ResponseField>
+    <ResponseField name="data.colecciones" type="object">
+      Per-collection document counts.
+
+      <Expandable title="properties">
+        <ResponseField name="muebles" type="number">Count of office furniture records (`bienes_generales_muebles`).</ResponseField>
+        <ResponseField name="computo" type="number">Count of computing equipment records (`bienes_generales_computo`).</ResponseField>
+        <ResponseField name="equipo_balistico" type="number">Count of ballistic gear records (`bienes_generales_equipo_balistico`).</ResponseField>
+        <ResponseField name="inmuebles" type="number">Count of real estate records (`bienes_generales_inmuebles`).</ResponseField>
+        <ResponseField name="parque_vehicular" type="number">Count of vehicle fleet records (`bienes_generales_parque_vehicular`).</ResponseField>
+        <ResponseField name="bienes_control" type="number">Count of controlled asset records (`bienes_control`).</ResponseField>
+        <ResponseField name="catalogo" type="number">Count of harmonized catalog entries. Excluded from `total_bienes`.</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/stats
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "total_bienes": 3867,
+    "colecciones": {
+      "muebles": 2230,
+      "computo": 568,
+      "equipo_balistico": 8,
+      "inmuebles": 51,
+      "parque_vehicular": 126,
+      "bienes_control": 841,
+      "catalogo": 43
+    }
+  }
+}
+```
+
+---
+
+## GET /api/search — Global search
+
+Search for a text string across six collections simultaneously: muebles, cómputo, balístico, inmuebles, vehículos, and control. The search is case-insensitive and matches partial strings. Each collection is queried against its own set of indexed fields (name, description, brand, serial number, location, etc.).
+
+<Warning>
+  The `q` parameter is required. Omitting it returns a `400` error with `{ "success": false, "message": "Parámetro 'q' requerido" }`.
+</Warning>
+
+### Parameters
+
+<ParamField query="q" type="string" required>
+  The text string to search for. Applied as a case-insensitive regular expression across all indexed fields in each collection.
+</ParamField>
+
+<ParamField query="limit" type="number" default="5">
+  Maximum number of results to return **per collection**. Minimum `1`, maximum `20`. Values outside this range are clamped automatically.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="success" type="boolean" required>
+  Always `true` on a successful response.
+</ResponseField>
+
+<ResponseField name="query" type="string" required>
+  The search term you submitted, echoed back for confirmation.
+</ResponseField>
+
+<ResponseField name="total_resultados" type="number" required>
+  Total number of documents returned across all collections combined.
+</ResponseField>
+
+<ResponseField name="data" type="object" required>
+  One array per searched collection.
+
+  <Expandable title="properties" defaultOpen={true}>
+    <ResponseField name="data.muebles" type="array">
+      Matching records from `bienes_generales_muebles`.
+    </ResponseField>
+    <ResponseField name="data.computo" type="array">
+      Matching records from `bienes_generales_computo`.
+    </ResponseField>
+    <ResponseField name="data.balistico" type="array">
+      Matching records from `bienes_generales_equipo_balistico`.
+    </ResponseField>
+    <ResponseField name="data.inmuebles" type="array">
+      Matching records from `bienes_generales_inmuebles`.
+    </ResponseField>
+    <ResponseField name="data.vehiculos" type="array">
+      Matching records from `bienes_generales_parque_vehicular`.
+    </ResponseField>
+    <ResponseField name="data.control" type="array">
+      Matching records from `bienes_control`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Examples
+
+Search for desks across all collections (default 5 results per collection):
+
+```bash
+curl "http://localhost:3000/api/search?q=escritorio"
+```
+
+Search for DELL equipment with up to 10 results per collection:
+
+```bash
+curl "http://localhost:3000/api/search?q=DELL&limit=10"
+```
+
+```json
+{
+  "success": true,
+  "query": "escritorio",
+  "total_resultados": 8,
+  "data": {
+    "muebles": [
+      {
+        "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+        "NO. DE RESGUARDO": 1,
+        "DESCRIPCIÓN FÍSICA DEL BIEN": "ESCRITORIO DE MADERA CON 2 CAJONES",
+        "NOMBRE DEL RESGUARDANTE": "FERNANDO FARIAS ESTRADA",
+        "UNIDAD ADMINISTRATIVA": "REGLAMENTOS Y ESPECTACULOS",
+        "CONDICIÓN FÍSICA DEL BIEN": "MALO"
+      }
+    ],
+    "computo": [],
+    "balistico": [],
+    "inmuebles": [],
+    "vehiculos": [],
+    "control": [
+      {
+        "_id": "64a1f2b3c4d5e6f7a8b9c0d9",
+        "NO. RESGUARDO": 501,
+        "DESCRIPCIÓN": "ESCRITORIO METÁLICO",
+        "NOMBRE DEL RESGUARDANTE": "PEDRO RAMÍREZ LUNA",
+        "UNIDAD ADMINISTRATIVA": "SEGURIDAD PÚBLICA"
+      }
+    ]
+  }
+}
+```

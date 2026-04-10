@@ -1,0 +1,339 @@
+---
+title: "Inmuebles — Real estate property endpoints"
+description: "List, filter, and manage municipal real estate records stored in the bienes_generales_inmuebles MongoDB collection, including land parcels and buildings."
+---
+
+The `/api/inmuebles` endpoints expose the municipal real estate inventory — terrenos, edificios, and other fixed property registered under the H. Ayuntamiento de Tula de Allende. Each record tracks the document that legally backs the property, the custodian responsible for that document, the legal status of the asset, its intended use, and acquisition details. The collection uses **CamelCase** field-name conventions (unlike muebles, cómputo, and control, which use ALL_CAPS).
+
+<Warning>
+  `"Fecha de adquisición /movimiento"` is stored as a **Unix timestamp in milliseconds**, not an ISO date string. Convert it in JavaScript with `new Date(1113782400000)` → `2005-04-18T00:00:00.000Z`.
+</Warning>
+
+---
+
+## Endpoints
+
+<AccordionGroup>
+
+  <Accordion title="GET /api/inmuebles — List all properties">
+    Returns a paginated list of real estate records. Combine any filter params and the free-text `q` param in the same request.
+
+    **Query parameters**
+
+    <ParamField query="q" type="string">
+      Free-text search across 11 string fields (inventory number, description, location, custodian, legal status, usage, acquisition method, and more). Case-insensitive regex.
+    </ParamField>
+
+    <ParamField query="uso" type="string">
+      Filter by **Uso o destino** (e.g., `PLANTEL EDUCATIVO`, `PARQUE PÚBLICO`). Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="forma" type="string">
+      Filter by **Forma de adquisición** (e.g., `DONACIÓN`, `COMPRA`). Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="situacion" type="string">
+      Filter by **Situación legal del bien inmueble** (e.g., `EN REGLA`). Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="responsable" type="string">
+      Filter by **Responsable de la guardia y custodia del documento que ampara la propiedad**. Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="page" type="number" default="1">
+      Page number. Minimum 1.
+    </ParamField>
+
+    <ParamField query="limit" type="number" default="50">
+      Records per page. Maximum 200.
+    </ParamField>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "total": 120,
+      "page": 1,
+      "limit": 50,
+      "pages": 3,
+      "data": [
+        {
+          "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+          "Número de inventario": "SIND1",
+          "Clave Armonizada": "MAT5800/583",
+          "Descripción del bien inmueble": "LOTE DE 2572 METROS CUADRADOS",
+          "Número del documento que ampara la propiedad del bien": "ESCRITURA-001",
+          "Documento que ampara la propiedad del bien": "ESCRITURA PÚBLICA",
+          "Responsable de la guardia y custodia del documento que ampara la propiedad": "JUAN PÉREZ GARCÍA",
+          "Situación legal del bien inmueble": "EN REGLA",
+          "Ubicación": "PRADERAS DEL POTRERO, TULA DE ALLENDE",
+          "Uso o destino": "PLANTEL EDUCATIVO",
+          "Forma de adquisición": "DONACIÓN",
+          "Fecha de adquisición /movimiento": 1113782400000,
+          "Valor de adquisición /movimiento": 400.00,
+          "Observaciones": "Sin observaciones"
+        }
+      ]
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/inmuebles?page=1&limit=10"
+    ```
+  </Accordion>
+
+  <Accordion title="GET /api/inmuebles/stats — Collection statistics">
+    Returns aggregated counts broken down by usage, acquisition method, and legal status.
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "total": 120,
+        "por_uso": [
+          { "_id": "PLANTEL EDUCATIVO", "count": 35 },
+          { "_id": "PARQUE PÚBLICO", "count": 22 }
+        ],
+        "por_forma_adquisicion": [
+          { "_id": "DONACIÓN", "count": 60 },
+          { "_id": "COMPRA", "count": 35 }
+        ],
+        "por_situacion_legal": [
+          { "_id": "EN REGLA", "count": 98 },
+          { "_id": "EN TRÁMITE", "count": 22 }
+        ]
+      }
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/inmuebles/stats"
+    ```
+  </Accordion>
+
+  <Accordion title="GET /api/inmuebles/:id — Get a single property">
+    Returns one real estate record by its MongoDB ObjectId.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record.
+    </ParamField>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+        "Número de inventario": "SIND1",
+        "Clave Armonizada": "MAT5800/583",
+        "Descripción del bien inmueble": "LOTE DE 2572 METROS CUADRADOS",
+        "Uso o destino": "PLANTEL EDUCATIVO",
+        "Forma de adquisición": "DONACIÓN",
+        "Fecha de adquisición /movimiento": 1113782400000,
+        "Valor de adquisición /movimiento": 400.00
+      }
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/inmuebles/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+  </Accordion>
+
+  <Accordion title="POST /api/inmuebles — Create a property record">
+    Creates a new real estate record. Send the document fields as a JSON body. All fields are optional at the schema level, but you should include at minimum the inventory number and description.
+
+    **Request body example**
+
+    ```json
+    {
+      "Número de inventario": "SIND99",
+      "Clave Armonizada": "MAT5800/599",
+      "Descripción del bien inmueble": "TERRENO EN ZONA CENTRO",
+      "Número del documento que ampara la propiedad del bien": "ESCRITURA-099",
+      "Documento que ampara la propiedad del bien": "ESCRITURA PÚBLICA",
+      "Responsable de la guardia y custodia del documento que ampara la propiedad": "ANA TORRES SÁNCHEZ",
+      "Situación legal del bien inmueble": "EN REGLA",
+      "Ubicación": "CALLE HIDALGO 45, TULA DE ALLENDE",
+      "Uso o destino": "ÁREA ADMINISTRATIVA",
+      "Forma de adquisición": "COMPRA",
+      "Fecha de adquisición /movimiento": 1672531200000,
+      "Valor de adquisición /movimiento": 850000.00,
+      "Observaciones": "Escritura notariada"
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl -X POST "https://api.example.com/api/inmuebles" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "Número de inventario": "SIND99",
+        "Descripción del bien inmueble": "TERRENO EN ZONA CENTRO",
+        "Situación legal del bien inmueble": "EN REGLA",
+        "Uso o destino": "ÁREA ADMINISTRATIVA",
+        "Forma de adquisición": "COMPRA",
+        "Fecha de adquisición /movimiento": 1672531200000,
+        "Valor de adquisición /movimiento": 850000.00
+      }'
+    ```
+
+    **Response** — `201 Created`
+
+    ```json
+    {
+      "success": true,
+      "message": "Inmueble creado exitosamente",
+      "data": { "_id": "64b2a3c4d5e6f7a8b9c0e2f3", "..." }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="PUT / PATCH /api/inmuebles/:id — Update a property">
+    Both `PUT` and `PATCH` apply a `$set` update — they update only the fields you send. Neither replaces the entire document.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record to update.
+    </ParamField>
+
+    **Example — update legal status**
+
+    ```bash
+    curl -X PATCH "https://api.example.com/api/inmuebles/64a1f2b3c4d5e6f7a8b9c0d1" \
+      -H "Content-Type: application/json" \
+      -d '{"Situación legal del bien inmueble": "EN TRÁMITE"}'
+    ```
+  </Accordion>
+
+  <Accordion title="DELETE /api/inmuebles/:id — Delete a property">
+    Permanently removes the record. Returns the deleted document's `_id`.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record to delete.
+    </ParamField>
+
+    **Example**
+
+    ```bash
+    curl -X DELETE "https://api.example.com/api/inmuebles/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Inmueble eliminado exitosamente",
+      "data": { "_id": "64a1f2b3c4d5e6f7a8b9c0d1" }
+    }
+    ```
+  </Accordion>
+
+</AccordionGroup>
+
+---
+
+## Field schema
+
+MongoDB collection: `bienes_generales_inmuebles`
+
+<Note>
+  This collection uses **CamelCase** field names. Queries, filters, and POST/PUT/PATCH bodies must use the exact spelling shown below.
+</Note>
+
+<ResponseField name="_id" type="ObjectId">
+  Auto-generated MongoDB identifier.
+</ResponseField>
+
+<ResponseField name="Número de inventario" type="string">
+  Internal inventory number assigned to the property.
+</ResponseField>
+
+<ResponseField name="Clave Armonizada" type="string">
+  Harmonized classification key (e.g., `MAT5800/583`).
+</ResponseField>
+
+<ResponseField name="Descripción del bien inmueble" type="string">
+  Free-text description of the asset (e.g., `LOTE DE 2572 METROS CUADRADOS`).
+</ResponseField>
+
+<ResponseField name="Número del documento que ampara la propiedad del bien" type="string">
+  Reference number of the legal document backing ownership.
+</ResponseField>
+
+<ResponseField name="Documento que ampara la propiedad del bien" type="string">
+  Type of legal document (e.g., `ESCRITURA PÚBLICA`, `ACTA DE DONACIÓN`).
+</ResponseField>
+
+<ResponseField name="Responsable de la guardia y custodia del documento que ampara la propiedad" type="string">
+  Full name of the person responsible for safeguarding the ownership document.
+</ResponseField>
+
+<ResponseField name="Situación legal del bien inmueble" type="string">
+  Legal status of the property (e.g., `EN REGLA`, `EN TRÁMITE`).
+</ResponseField>
+
+<ResponseField name="Ubicación" type="string">
+  Physical address or description of the property location.
+</ResponseField>
+
+<ResponseField name="Uso o destino" type="string">
+  Intended use or purpose (e.g., `PLANTEL EDUCATIVO`, `PARQUE PÚBLICO`).
+</ResponseField>
+
+<ResponseField name="Forma de adquisición" type="string">
+  How the property was acquired (e.g., `DONACIÓN`, `COMPRA`, `EXPROPIACIÓN`).
+</ResponseField>
+
+<ResponseField name="Fecha de adquisición /movimiento" type="number">
+  **Unix timestamp in milliseconds.** Convert with `new Date(value)`. Example: `new Date(1113782400000)` → `2005-04-18T00:00:00.000Z`.
+</ResponseField>
+
+<ResponseField name="Valor de adquisición /movimiento" type="number">
+  Monetary value at time of acquisition or last movement, in Mexican pesos.
+</ResponseField>
+
+<ResponseField name="Observaciones" type="string">
+  Free-text notes about the property.
+</ResponseField>
+
+---
+
+## Filtering examples
+
+```bash
+# Properties used as schools
+curl "https://api.example.com/api/inmuebles?uso=PLANTEL+EDUCATIVO"
+
+# Properties acquired by donation
+curl "https://api.example.com/api/inmuebles?forma=DONACION"
+
+# Properties with legal status "EN REGLA"
+curl "https://api.example.com/api/inmuebles?situacion=EN+REGLA"
+
+# Properties by custodian name (partial match)
+curl "https://api.example.com/api/inmuebles?responsable=PEREZ"
+
+# Combined: donated properties in legal order
+curl "https://api.example.com/api/inmuebles?forma=DONACION&situacion=EN+REGLA&limit=25"
+
+# Free-text search
+curl "https://api.example.com/api/inmuebles?q=praderas"
+```

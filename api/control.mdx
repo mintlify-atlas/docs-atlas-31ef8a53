@@ -1,0 +1,354 @@
+---
+title: "Control — Controlled assets API endpoints"
+description: "List, filter, and manage specially controlled municipal goods stored in the bienes_control MongoDB collection, including radios, tools, and other tracked items."
+---
+
+The `/api/control` endpoints expose the inventory of specially controlled assets — goods that require a higher level of tracking than general furniture but are not classified as ballistic equipment. Typical items include portable radios, tools, appliances, and other equipment assigned to specific administrative units under formal custody. The collection follows the same **ALL_CAPS** field-name convention as muebles and cómputo, but uses distinct field names in several places — see the note below.
+
+<Note>
+  Field names in this collection differ from the muebles collection in three important ways:
+
+  - `"NO. RESGUARDO"` — no `"DE"` between `NO.` and `RESGUARDO` (muebles uses `"NO. DE RESGUARDO"`).
+  - `"DESCRIPCIÓN"` — no `"FÍSICA DEL BIEN"` suffix (muebles uses `"DESCRIPCIÓN FÍSICA DEL BIEN"`).
+  - `"NÚMERO DE SERIE"` — spelled out in full (muebles uses `"NO. DE SERIE"`).
+</Note>
+
+<Warning>
+  `"OBSERVACIÓNES"` contains a **typo that originates in the original municipal system** — the Ó carries an accent. You must use this exact spelling (`OBSERVACIÓNES`) in all queries and body payloads or the field will not be found.
+</Warning>
+
+---
+
+## Endpoints
+
+<AccordionGroup>
+
+  <Accordion title="GET /api/control — List all controlled assets">
+    Returns a paginated list of controlled-asset records. Combine filter params and the free-text `q` param in the same request.
+
+    **Query parameters**
+
+    <ParamField query="q" type="string">
+      Free-text search across 16 fields (custody number, inventory number, harmonized key, custodian name, administrative unit, location, description, make, model, serial number, document reference, acquisition date, value, physical condition, and observations). Case-insensitive regex.
+    </ParamField>
+
+    <ParamField query="unidad" type="string">
+      Filter by **UNIDAD ADMINISTRATIVA** (e.g., `SEGURIDAD PÚBLICA`, `SISTEMAS`). Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="condicion" type="string">
+      Filter by **CONDICIÓN FÍSICA DEL BIEN** (e.g., `BUENO`, `REGULAR`, `MALO`). Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="resguardante" type="string">
+      Filter by **NOMBRE DEL RESGUARDANTE**. Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="page" type="number" default="1">
+      Page number. Minimum 1.
+    </ParamField>
+
+    <ParamField query="limit" type="number" default="50">
+      Records per page. Maximum 200.
+    </ParamField>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "total": 310,
+      "page": 1,
+      "limit": 50,
+      "pages": 7,
+      "data": [
+        {
+          "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+          "NO. RESGUARDO": "501",
+          "NO. DE INVENTARIO": "CTL-501",
+          "CLAVE ARMONIZADA": "5191-CTL-001-01",
+          "NOMBRE DEL RESGUARDANTE": "PEDRO RAMÍREZ LUNA",
+          "UNIDAD ADMINISTRATIVA": "SEGURIDAD PÚBLICA",
+          "UBICACIÓN ACTUAL": "COMANDANCIA",
+          "UNIDAD": "DIRECCIÓN DE SEGURIDAD",
+          "DESCRIPCIÓN": "RADIO PORTÁTIL MOTOROLA",
+          "MARCA": "MOTOROLA",
+          "MODELO": "DEP550",
+          "NÚMERO DE SERIE": "SN-2021-0099",
+          "FACTURA O DOCUMENTO QUE AMPARA": "F-2021-0033",
+          "FECHA DE ADQUISICIÓN": "2021-06-01",
+          "VALOR DE ADQUISICIÓN": "4500.00",
+          "CONDICIÓN FÍSICA DEL BIEN": "BUENO",
+          "OBSERVACIÓNES": "Con cargador incluido"
+        }
+      ]
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/control?page=1&limit=20"
+    ```
+  </Accordion>
+
+  <Accordion title="GET /api/control/stats — Collection statistics">
+    Returns aggregated counts broken down by physical condition and top administrative units (limited to 10).
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "total": 310,
+        "por_condicion": [
+          { "_id": "BUENO", "count": 140 },
+          { "_id": "REGULAR", "count": 105 },
+          { "_id": "MALO", "count": 65 }
+        ],
+        "top_unidades": [
+          { "_id": "SEGURIDAD PÚBLICA", "count": 85 },
+          { "_id": "OBRAS PÚBLICAS", "count": 62 }
+        ]
+      }
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/control/stats"
+    ```
+  </Accordion>
+
+  <Accordion title="GET /api/control/:id — Get a single controlled asset">
+    Returns one record by its MongoDB ObjectId.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record.
+    </ParamField>
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/control/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+        "NO. RESGUARDO": "501",
+        "NO. DE INVENTARIO": "CTL-501",
+        "DESCRIPCIÓN": "RADIO PORTÁTIL MOTOROLA",
+        "CONDICIÓN FÍSICA DEL BIEN": "BUENO"
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="POST /api/control — Create a controlled asset">
+    Creates a new controlled-asset record. Send the fields as a JSON body.
+
+    <Warning>
+      Use `"OBSERVACIÓNES"` (with the accented Ó) exactly as shown. Using the standard `"OBSERVACIONES"` will create a separate field key in MongoDB that the controller does not recognize.
+    </Warning>
+
+    **Request body example**
+
+    ```json
+    {
+      "NO. RESGUARDO": "602",
+      "NO. DE INVENTARIO": "CTL-602",
+      "CLAVE ARMONIZADA": "5191-CTL-002-01",
+      "NOMBRE DEL RESGUARDANTE": "LAURA MENDOZA RÍOS",
+      "UNIDAD ADMINISTRATIVA": "PROTECCIÓN CIVIL",
+      "UBICACIÓN ACTUAL": "BODEGA PROTECCIÓN CIVIL",
+      "UNIDAD": "DIRECCIÓN DE PROTECCIÓN CIVIL",
+      "DESCRIPCIÓN": "EXTINTOR DE CO2 10 KG",
+      "MARCA": "AMEREX",
+      "MODELO": "B10T",
+      "NÚMERO DE SERIE": "AMX-2022-0456",
+      "FACTURA O DOCUMENTO QUE AMPARA": "F-2022-0456",
+      "FECHA DE ADQUISICIÓN": "2022-03-15",
+      "VALOR DE ADQUISICIÓN": "1850.00",
+      "CONDICIÓN FÍSICA DEL BIEN": "BUENO",
+      "OBSERVACIÓNES": "Recargado en 2023"
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl -X POST "https://api.example.com/api/control" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "NO. DE INVENTARIO": "CTL-602",
+        "DESCRIPCIÓN": "EXTINTOR DE CO2 10 KG",
+        "UNIDAD ADMINISTRATIVA": "PROTECCIÓN CIVIL",
+        "CONDICIÓN FÍSICA DEL BIEN": "BUENO",
+        "OBSERVACIÓNES": "Recargado en 2023"
+      }'
+    ```
+
+    **Response** — `201 Created`
+
+    ```json
+    {
+      "success": true,
+      "message": "Bien de control creado exitosamente",
+      "data": { "_id": "64d5e6f7a8b9c0e1f2a3b4c5", "..." }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="PUT / PATCH /api/control/:id — Update a controlled asset">
+    Both `PUT` and `PATCH` apply a `$set` update — only the fields you send are changed.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record to update.
+    </ParamField>
+
+    **Example — update physical condition**
+
+    ```bash
+    curl -X PATCH "https://api.example.com/api/control/64a1f2b3c4d5e6f7a8b9c0d1" \
+      -H "Content-Type: application/json" \
+      -d '{"CONDICIÓN FÍSICA DEL BIEN": "REGULAR"}'
+    ```
+  </Accordion>
+
+  <Accordion title="DELETE /api/control/:id — Delete a controlled asset">
+    Permanently removes the record. Returns the deleted document's `_id`.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record to delete.
+    </ParamField>
+
+    **Example**
+
+    ```bash
+    curl -X DELETE "https://api.example.com/api/control/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Bien de control eliminado exitosamente",
+      "data": { "_id": "64a1f2b3c4d5e6f7a8b9c0d1" }
+    }
+    ```
+  </Accordion>
+
+</AccordionGroup>
+
+---
+
+## Field schema
+
+MongoDB collection: `bienes_control`
+
+<Note>
+  This collection uses **ALL_CAPS** field names. `"NO. RESGUARDO"` is stored as a string in the database — values can be alphanumeric (e.g., `"1 ATTO"`), not only integers.
+</Note>
+
+<ResponseField name="_id" type="ObjectId">
+  Auto-generated MongoDB identifier.
+</ResponseField>
+
+<ResponseField name="NO. RESGUARDO" type="string">
+  Custody record number. Stored as a string; values may be alphanumeric (e.g., `"1 ATTO"`). Note: this collection omits `"DE"` — the field is `"NO. RESGUARDO"`, not `"NO. DE RESGUARDO"` as in muebles.
+</ResponseField>
+
+<ResponseField name="NO. DE INVENTARIO" type="string">
+  Internal inventory number.
+</ResponseField>
+
+<ResponseField name="CLAVE ARMONIZADA" type="string">
+  Harmonized classification key (e.g., `5191-CTL-001-01`).
+</ResponseField>
+
+<ResponseField name="NOMBRE DEL RESGUARDANTE" type="string">
+  Full name of the person assigned custody.
+</ResponseField>
+
+<ResponseField name="UNIDAD ADMINISTRATIVA" type="string">
+  Administrative unit or department responsible for the asset.
+</ResponseField>
+
+<ResponseField name="UBICACIÓN ACTUAL" type="string">
+  Current physical location of the asset.
+</ResponseField>
+
+<ResponseField name="UNIDAD" type="string">
+  Name of the administrative unit directorate (e.g., `DIRECCIÓN DE SEGURIDAD`). This is a text label, unlike the balístico collection where `"Unidad"` is a numeric quantity.
+</ResponseField>
+
+<ResponseField name="DESCRIPCIÓN" type="string">
+  Description of the asset (e.g., `RADIO PORTÁTIL MOTOROLA`). Note: no `"FÍSICA DEL BIEN"` suffix, unlike muebles where the field is `"DESCRIPCIÓN FÍSICA DEL BIEN"`.
+</ResponseField>
+
+<ResponseField name="MARCA" type="string">
+  Manufacturer or brand name.
+</ResponseField>
+
+<ResponseField name="MODELO" type="string">
+  Model name or number.
+</ResponseField>
+
+<ResponseField name="NÚMERO DE SERIE" type="string">
+  Serial number. Note: spelled out as `"NÚMERO DE SERIE"`, not abbreviated as `"NO. DE SERIE"` as in muebles and cómputo.
+</ResponseField>
+
+<ResponseField name="FACTURA O DOCUMENTO QUE AMPARA" type="string">
+  Invoice number or document reference backing the acquisition.
+</ResponseField>
+
+<ResponseField name="FECHA DE ADQUISICIÓN" type="string">
+  Acquisition date stored as a string (e.g., `"2021-06-01"`).
+</ResponseField>
+
+<ResponseField name="VALOR DE ADQUISICIÓN" type="string">
+  Acquisition value stored as a string (e.g., `"4500.00"`), in Mexican pesos.
+</ResponseField>
+
+<ResponseField name="CONDICIÓN FÍSICA DEL BIEN" type="string">
+  Physical condition. Typical values: `BUENO`, `REGULAR`, `MALO`.
+</ResponseField>
+
+<ResponseField name="OBSERVACIÓNES" type="string">
+  Free-text notes. **The Ó carries an accent** — this is a typo in the original municipal system that must be preserved exactly.
+</ResponseField>
+
+---
+
+## Filtering examples
+
+```bash
+# Assets assigned to Seguridad Pública
+curl "https://api.example.com/api/control?unidad=SEGURIDAD+PUBLICA"
+
+# Assets in good condition
+curl "https://api.example.com/api/control?condicion=BUENO"
+
+# Assets by custodian name (partial match)
+curl "https://api.example.com/api/control?resguardante=RAMIREZ"
+
+# Combined: bad-condition assets in Obras Públicas
+curl "https://api.example.com/api/control?unidad=OBRAS&condicion=MALO"
+
+# Free-text search across all fields
+curl "https://api.example.com/api/control?q=MOTOROLA"
+```

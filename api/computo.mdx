@@ -1,0 +1,344 @@
+---
+title: "Cómputo — Computing equipment endpoints"
+description: "CRUD endpoints for computing equipment records. Filter by brand, unit, condition, or custodian. Stats return top brands, condition breakdown, and top units."
+---
+
+The `/api/computo` endpoints provide full CRUD access to the `bienes_generales_computo` collection, which tracks computers, laptops, printers, and other technology assets across municipal administrative units. You can filter records by brand, administrative unit, physical condition, or custodian, and search across all 15 string fields with the `q` parameter. The collection schema mirrors the office furniture collection with one key difference: the condition field name has a trailing space.
+
+<Warning>
+  The field `"CONDICIÓN FÍSICA DEL BIEN "` has a **trailing space** in its name as stored in MongoDB. You must include the trailing space exactly when querying or writing this field in request bodies. Omitting it silently creates a separate field and your filter will return no results.
+</Warning>
+
+---
+
+## Common query parameters
+
+All list endpoints share these parameters.
+
+<ParamField query="q" type="string">
+  Free-text search across all 15 string fields using a case-insensitive regex.
+</ParamField>
+
+<ParamField query="page" type="number" default="1">
+  Page number (minimum 1).
+</ParamField>
+
+<ParamField query="limit" type="number" default="50">
+  Records per page. Maximum 200.
+</ParamField>
+
+---
+
+## Endpoints
+
+<AccordionGroup>
+
+  <Accordion title="GET /api/computo — List computing equipment records">
+
+    Returns a paginated list of computing equipment records. Use the specialized filters below alongside the common params.
+
+    **Additional query parameters**
+
+    <ParamField query="marca" type="string">
+      Filters by `MARCA` using a case-insensitive regex. Example: `?marca=DELL`
+    </ParamField>
+
+    <ParamField query="unidad" type="string">
+      Filters by `UNIDAD ADMINISTRATIVA` using a case-insensitive regex.
+    </ParamField>
+
+    <ParamField query="condicion" type="string">
+      Filters by `CONDICIÓN FÍSICA DEL BIEN ` (trailing space). Typical values: `BUENO`, `REGULAR`, `MALO`.
+    </ParamField>
+
+    <ParamField query="resguardante" type="string">
+      Filters by `NOMBRE DEL RESGUARDANTE` using a case-insensitive regex.
+    </ParamField>
+
+    **Response**
+
+    <ResponseField name="success" type="boolean" required>Whether the request succeeded.</ResponseField>
+    <ResponseField name="total" type="number" required>Total records matching the current filter.</ResponseField>
+    <ResponseField name="page" type="number" required>Current page number.</ResponseField>
+    <ResponseField name="limit" type="number" required>Records per page in this response.</ResponseField>
+    <ResponseField name="pages" type="number" required>Total number of pages.</ResponseField>
+    <ResponseField name="data" type="object[]" required>Array of computing equipment document objects.</ResponseField>
+
+    ```bash
+    # List first page (default 50 records)
+    curl "https://api.example.com/api/computo"
+
+    # Filter by brand
+    curl "https://api.example.com/api/computo?marca=PANASONIC"
+
+    # Filter by condition
+    curl "https://api.example.com/api/computo?condicion=MALO"
+
+    # Filter by administrative unit
+    curl "https://api.example.com/api/computo?unidad=SISTEMAS"
+
+    # Free-text search
+    curl "https://api.example.com/api/computo?q=laptop"
+
+    # Filter by custodian with pagination
+    curl "https://api.example.com/api/computo?resguardante=LOPEZ&page=1&limit=20"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "total": 860,
+      "page": 1,
+      "limit": 50,
+      "pages": 18,
+      "data": [
+        {
+          "_id": "64b2f3c4d5e6f7a8b9c0d1e2",
+          "NO. DE RESGUARDO": 3125,
+          "NO. DE INVENTARIO": 3125,
+          "CLAVE ARMONIZADA": "5151-TEC-001-22",
+          "NOMBRE DEL RESGUARDANTE": "MARIA LOPEZ HERNANDEZ",
+          "UNIDAD ADMINISTRATIVA": "SISTEMAS",
+          "UBICACIÓN ACTUAL": "OFICINA SISTEMAS",
+          "DESCRIPCIÓN FÍSICA DEL BIEN": "LAPTOP DELL INSPIRON 15",
+          "MARCA": "PANASONIC",
+          "MODELO": "M.FXT500",
+          "NO. DE SERIE": "9DCMA190102",
+          "FACTURA O DOCUMENTO QUE AMPARA": "F-2021-0089",
+          "FECHA DE ADQUISICIÓN": "2021-03-15",
+          "VALOR DE ADQUISICIÓN": 12500.00,
+          "CONDICIÓN FÍSICA DEL BIEN ": "MALO",
+          "OBSERVACIÓN": "Pantalla dañada"
+        }
+      ]
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="GET /api/computo/stats — Collection statistics">
+
+    Returns aggregate statistics for the entire `bienes_generales_computo` collection, including breakdowns by brand, condition, and administrative unit.
+
+    **Response**
+
+    <ResponseField name="success" type="boolean" required>Whether the request succeeded.</ResponseField>
+    <ResponseField name="data" type="object" required>
+      <Expandable title="properties">
+        <ResponseField name="total" type="number" required>Total number of computing equipment records.</ResponseField>
+        <ResponseField name="top_marcas" type="object[]" required>
+          Top 10 brands by record count, sorted descending. Each entry contains `_id` (brand name) and `count`.
+        </ResponseField>
+        <ResponseField name="por_condicion" type="object[]" required>
+          Count of records grouped by physical condition, sorted descending. Each entry contains `_id` (condition value) and `count`. Groups on `"CONDICIÓN FÍSICA DEL BIEN "` (with trailing space).
+        </ResponseField>
+        <ResponseField name="top_unidades" type="object[]" required>
+          Top 10 administrative units by record count. Each entry contains `_id` (unit name) and `count`.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    ```bash
+    curl "https://api.example.com/api/computo/stats"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "total": 860,
+        "top_marcas": [
+          { "_id": "DELL", "count": 210 },
+          { "_id": "PANASONIC", "count": 180 }
+        ],
+        "por_condicion": [
+          { "_id": "MALO", "count": 320 }
+        ],
+        "top_unidades": [
+          { "_id": "SISTEMAS", "count": 95 }
+        ]
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="GET /api/computo/:id — Get single record">
+
+    Returns a single computing equipment record by its MongoDB ObjectId.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document.
+    </ParamField>
+
+    Returns `404` if no record exists with that ID, and `400` if the ID format is invalid.
+
+    ```bash
+    curl "https://api.example.com/api/computo/64b2f3c4d5e6f7a8b9c0d1e2"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "data": {
+          "_id": "64b2f3c4d5e6f7a8b9c0d1e2",
+          "NO. DE RESGUARDO": 3125,
+          "NO. DE INVENTARIO": 3125,
+          "CLAVE ARMONIZADA": "5151-TEC-001-22",
+          "NOMBRE DEL RESGUARDANTE": "MARIA LOPEZ HERNANDEZ",
+          "UNIDAD ADMINISTRATIVA": "SISTEMAS",
+          "UBICACIÓN ACTUAL": "OFICINA SISTEMAS",
+          "DESCRIPCIÓN FÍSICA DEL BIEN": "LAPTOP DELL INSPIRON 15",
+          "MARCA": "PANASONIC",
+          "MODELO": "M.FXT500",
+          "NO. DE SERIE": "9DCMA190102",
+          "FACTURA O DOCUMENTO QUE AMPARA": "F-2021-0089",
+          "FECHA DE ADQUISICIÓN": "2021-03-15",
+          "VALOR DE ADQUISICIÓN": 12500.00,
+          "CONDICIÓN FÍSICA DEL BIEN ": "MALO",
+          "OBSERVACIÓN": "Pantalla dañada"
+        }
+      }
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /api/computo — Create a record">
+
+    Creates a new computing equipment record. Field names must match the schema exactly, including the trailing space in `"CONDICIÓN FÍSICA DEL BIEN "`.
+
+    ```bash
+    curl -X POST "https://api.example.com/api/computo" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "NO. DE RESGUARDO": 4000,
+        "NO. DE INVENTARIO": 4000,
+        "CLAVE ARMONIZADA": "5151-TEC-001-99",
+        "NOMBRE DEL RESGUARDANTE": "JUAN RAMIREZ TORRES",
+        "UNIDAD ADMINISTRATIVA": "TESORERÍA",
+        "UBICACIÓN ACTUAL": "OFICINA TESORERÍA",
+        "DESCRIPCIÓN FÍSICA DEL BIEN": "COMPUTADORA DE ESCRITORIO HP",
+        "MARCA": "HP",
+        "MODELO": "ProDesk 400 G7",
+        "NO. DE SERIE": "MXL1234567",
+        "FACTURA O DOCUMENTO QUE AMPARA": "F-2023-0201",
+        "FECHA DE ADQUISICIÓN": "2023-01-10",
+        "VALOR DE ADQUISICIÓN": 18000.00,
+        "CONDICIÓN FÍSICA DEL BIEN ": "BUENO",
+        "OBSERVACIÓN": ""
+      }'
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Equipo de cómputo creado exitosamente",
+      "data": {
+        "_id": "64b2f3c4d5e6f7a8b9c0d1e3",
+        "NO. DE RESGUARDO": 4000,
+        "CONDICIÓN FÍSICA DEL BIEN ": "BUENO"
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="PUT /api/computo/:id — Replace a record">
+
+    Replaces the specified fields of a computing equipment record. The controller applies `$set` internally, so only the fields you provide are updated.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to update.
+    </ParamField>
+
+    ```bash
+    curl -X PUT "https://api.example.com/api/computo/64b2f3c4d5e6f7a8b9c0d1e2" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "CONDICIÓN FÍSICA DEL BIEN ": "REGULAR",
+        "OBSERVACIÓN": "Teclado reemplazado"
+      }'
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Equipo de cómputo actualizado exitosamente",
+      "data": {
+        "_id": "64b2f3c4d5e6f7a8b9c0d1e2",
+        "CONDICIÓN FÍSICA DEL BIEN ": "REGULAR",
+        "OBSERVACIÓN": "Teclado reemplazado"
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="PATCH /api/computo/:id — Partial update">
+
+    Behaves identically to `PUT`. Both methods apply `$set` on the fields you provide, leaving all other fields unchanged.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to update.
+    </ParamField>
+
+    ```bash
+    curl -X PATCH "https://api.example.com/api/computo/64b2f3c4d5e6f7a8b9c0d1e2" \
+      -H "Content-Type: application/json" \
+      -d '{"CONDICIÓN FÍSICA DEL BIEN ": "REGULAR"}'
+    ```
+
+  </Accordion>
+
+  <Accordion title="DELETE /api/computo/:id — Delete a record">
+
+    Permanently deletes the computing equipment record. Returns `404` if the record is not found.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to delete.
+    </ParamField>
+
+    ```bash
+    curl -X DELETE "https://api.example.com/api/computo/64b2f3c4d5e6f7a8b9c0d1e2"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Equipo de cómputo eliminado exitosamente",
+      "data": { "_id": "64b2f3c4d5e6f7a8b9c0d1e2" }
+    }
+    ```
+
+  </Accordion>
+
+</AccordionGroup>
+
+---
+
+## Field schema
+
+The table below documents every field in the `bienes_generales_computo` collection.
+
+| Field | Type | Notes |
+|---|---|---|
+| `_id` | ObjectId | Auto-generated by MongoDB. |
+| `NO. DE RESGUARDO` | number | Custody number. |
+| `NO. DE INVENTARIO` | number | Inventory number. Same type as in the muebles collection. |
+| `CLAVE ARMONIZADA` | string | Harmonized classification key. |
+| `NOMBRE DEL RESGUARDANTE` | string | Full name of the custodian. |
+| `UNIDAD ADMINISTRATIVA` | string | Administrative unit holding the asset. |
+| `UBICACIÓN ACTUAL` | string | Current physical location. |
+| `DESCRIPCIÓN FÍSICA DEL BIEN` | string | Physical description of the item. |
+| `MARCA` | string | Brand (e.g., `DELL`, `PANASONIC`, `HP`). |
+| `MODELO` | string | Model identifier. |
+| `NO. DE SERIE` | string | Serial number. |
+| `FACTURA O DOCUMENTO QUE AMPARA` | string | Invoice or supporting document reference. |
+| `FECHA DE ADQUISICIÓN` | string (date) | Acquisition date, typically `YYYY-MM-DD`. No trailing space in this collection. |
+| `VALOR DE ADQUISICIÓN` | number | Acquisition value in MXN. |
+| `CONDICIÓN FÍSICA DEL BIEN ` | string | Physical condition: `BUENO`, `REGULAR`, or `MALO`. ⚠️ Field name has a trailing space. |
+| `OBSERVACIÓN` | string | Free-text observations. |
+
+<Warning>
+  `"CONDICIÓN FÍSICA DEL BIEN "` — the field name stored in MongoDB ends with a space character. Use `"CONDICIÓN FÍSICA DEL BIEN "` (with the trailing space) in any POST/PUT/PATCH body, direct MongoDB query, or aggregation pipeline. The `?condicion=` query param handles this automatically.
+</Warning>

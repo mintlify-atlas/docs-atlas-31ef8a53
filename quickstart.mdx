@@ -1,80 +1,151 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with Patrimonio Municipal API"
+description: "Clone the repo, install dependencies, configure your .env, and make your first requests to the Patrimonio Municipal REST API in under five minutes."
 ---
 
-## Get started in three steps
+This guide walks you through running the Patrimonio Municipal API locally so you can explore the data and start building against it. You need **Node.js v20.x** (or later), **npm v9.x** (or later), and a MongoDB Atlas connection URI before you begin.
 
-Get your documentation site running locally and make your first customization.
+## Local setup
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/tu-usuario/patrimonio-microservicio.git
+    cd patrimonio-microservicio
+    ```
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Install dependencies">
+    ```bash
+    npm install
+    ```
 
-### Step 2: Deploy your changes
+    This installs Express, Mongoose, cors, dotenv, morgan, and nodemon (dev dependency).
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+  <Step title="Create your .env file">
+    Create a `.env` file in the project root. See [Configuration](/configuration) for all available variables and the exact URI format required for local development.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```bash
+    # Create .env manually — there is no .env.example in this repo
+    touch .env
+    # Open .env in your editor and fill in your MongoDB Atlas credentials
+    ```
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Start the development server">
+    ```bash
+    npm run dev
+    ```
 
-### Step 3: Go live
+    nodemon watches for file changes and restarts the server automatically. You should see output similar to:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    ```
+    🚀 Servidor corriendo en http://localhost:3000
+    📦 Ambiente: development
+    ✅ MongoDB conectado: ac-osoqmbj-shard-00-00.jy2fgtv.mongodb.net
+    ```
+  </Step>
 
-## Next steps
+  <Step title="Verify the server is running">
+    Send a request to the health check endpoint:
 
-Now that you have your docs running, explore these key features:
+    ```bash
+    curl http://localhost:3000/
+    ```
 
-<CardGroup cols={2}>
+    You should receive:
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+    ```json
+    {
+      "success": true,
+      "service": "Patrimonio Municipal — Microservicio",
+      "version": "1.0.0",
+      "endpoints": {
+        "stats":     "GET /api/stats",
+        "search":    "GET /api/search?q=texto",
+        "muebles":   "/api/muebles",
+        "computo":   "/api/computo",
+        "balistico": "/api/balistico",
+        "inmuebles": "/api/inmuebles",
+        "vehiculos": "/api/vehiculos",
+        "control":   "/api/control",
+        "catalogo":  "/api/catalogo"
+      }
+    }
+    ```
+  </Step>
+</Steps>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+## Try the API
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+Once the server is running, use the following requests to explore the most common endpoints.
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+<CodeGroup>
+```bash Health check
+curl http://localhost:3000/
+```
 
-</CardGroup>
+```bash Global stats
+curl http://localhost:3000/api/stats
+```
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+```bash List muebles with pagination
+curl "http://localhost:3000/api/muebles?page=1&limit=10"
+```
+
+```bash Search across all collections
+curl "http://localhost:3000/api/search?q=escritorio"
+```
+</CodeGroup>
+
+The global stats endpoint returns a total count of all assets plus per-collection breakdowns:
+
+```json
+{
+  "success": true,
+  "data": {
+    "total_bienes": 2775,
+    "colecciones": {
+      "muebles": 1240,
+      "computo": 860,
+      "equipo_balistico": 200,
+      "inmuebles": 120,
+      "parque_vehicular": 45,
+      "bienes_control": 310,
+      "catalogo": 75
+    }
+  }
+}
+```
+
+The search endpoint returns matching records from each of the 6 asset collections (catálogo is excluded from global search). By default it returns up to 5 results per collection (use `limit` to raise it up to 20):
+
+```json
+{
+  "success": true,
+  "query": "escritorio",
+  "total_resultados": 8,
+  "data": {
+    "muebles": [...],
+    "computo": [...],
+    "balistico": [...],
+    "inmuebles": [...],
+    "vehiculos": [...],
+    "control": [...]
+  }
+}
+```
+
+All list endpoints follow the same paginated envelope:
+
+```json
+{
+  "success": true,
+  "total": 1240,
+  "page": 1,
+  "limit": 10,
+  "pages": 124,
+  "data": [...]
+}
+```

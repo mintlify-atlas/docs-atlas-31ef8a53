@@ -1,0 +1,408 @@
+---
+title: "Vehículos — Municipal vehicle fleet endpoints"
+description: "Vehicle fleet CRUD API. Filter by brand, type, condition, or custodian. Stats return top brands, body types, and condition breakdown for the parque vehicular."
+---
+
+The `/api/vehiculos` endpoints expose the municipal vehicle fleet — every car, truck, and heavy equipment unit registered to the H. Ayuntamiento de Tula de Allende. Each record covers identification data (plates, VIN series, engine number), administrative details (custodian, ownership type), and physical condition. The collection follows **CamelCase** field-name conventions, the same as inmuebles and balístico.
+
+<Warning>
+  Two field names in this collection contain anomalies that originate from the source municipal system:
+
+  - **`"CLAVE "`** has a **trailing space** in the database. You must include the space when querying or writing this field.
+  - **`"MatrÍcula"`** uses an **uppercase accented Í** (not lowercase `í`). Copy the field name exactly when constructing queries.
+</Warning>
+
+---
+
+## Endpoints
+
+<AccordionGroup>
+
+  <Accordion title="GET /api/vehiculos — List all vehicles">
+    Returns a paginated list of vehicle records. You can combine multiple filter params and the free-text `q` param in the same request.
+
+    **Query parameters**
+
+    <ParamField query="q" type="string">
+      Free-text search across 19 string fields (make, type, color, plates, series, custodian name, location, and more). Case-insensitive regex.
+    </ParamField>
+
+    <ParamField query="marca" type="string">
+      Filter by **Marca** (e.g., `NISSAN`, `FORD`, `CHEVROLET`). Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="tipo" type="string">
+      Filter by **Tipo** (e.g., `ESTACAS`, `PICK UP`, `SEDAN`). Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="estado" type="string">
+      Filter by **Estado fisico del vehículo** (e.g., `BUENO`, `REGULAR`, `MALO`). Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="resguardante" type="string">
+      Filter by **Nombre del Resguardante**. Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="propiedad" type="string">
+      Filter by **Propiedad del Ayuntamiento / Comodato**. Valid values in the dataset are `AYUNTAMIENTO` or `COMODATO`. Case-insensitive partial match.
+    </ParamField>
+
+    <ParamField query="page" type="number" default="1">
+      Page number. Minimum 1.
+    </ParamField>
+
+    <ParamField query="limit" type="number" default="50">
+      Records per page. Maximum 200.
+    </ParamField>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "total": 45,
+      "page": 1,
+      "limit": 50,
+      "pages": 1,
+      "data": [
+        {
+          "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+          "CLAVE ": "VEH-001",
+          "Marca": "NISSAN",
+          "Tipo": "ESTACAS",
+          "Color": "BLANCO",
+          "Placas": "ABC-123-B",
+          "MatrÍcula": "M-0045",
+          "Serie": "3N6DD14S67K028974",
+          "No. de Motor": "QR25-123456",
+          "Tarjeta de circulación": "TC-2023-001",
+          "Verificación": "2024",
+          "Tenencia": "PAGADA",
+          "Estado fisico del vehículo": "REGULAR",
+          "No. De Factura": "F-2019-0012",
+          "Valor Factura": 180000.00,
+          "Precio en libros": 90000.00,
+          "Nombre del Resguardante": "JUAN CARLOS MARTÍNEZ RODRÍGUEZ",
+          "Propiedad del Ayuntamiento / Comodato": "AYUNTAMIENTO",
+          "Ubicación": "PARQUE VEHICULAR MUNICIPAL",
+          "Observaciones": "Requiere servicio"
+        }
+      ]
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/vehiculos?page=1&limit=20"
+    ```
+  </Accordion>
+
+  <Accordion title="GET /api/vehiculos/stats — Collection statistics">
+    Returns aggregated counts by make (top 10), vehicle type (top 10), physical condition, and ownership type (top 10).
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "total": 45,
+        "top_marcas": [
+          { "_id": "NISSAN", "count": 12 },
+          { "_id": "FORD", "count": 9 }
+        ],
+        "por_tipo": [
+          { "_id": "ESTACAS", "count": 8 },
+          { "_id": "PICK UP", "count": 7 }
+        ],
+        "por_estado_fisico": [
+          { "_id": "REGULAR", "count": 18 },
+          { "_id": "BUENO", "count": 15 },
+          { "_id": "MALO", "count": 12 }
+        ],
+        "por_dependencia": [
+          { "_id": "AYUNTAMIENTO", "count": 30 },
+          { "_id": "COMODATO", "count": 15 }
+        ]
+      }
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/vehiculos/stats"
+    ```
+  </Accordion>
+
+  <Accordion title="GET /api/vehiculos/:id — Get a single vehicle">
+    Returns one vehicle record by its MongoDB ObjectId.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record.
+    </ParamField>
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/vehiculos/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+        "CLAVE ": "VEH-001",
+        "Marca": "NISSAN",
+        "Tipo": "ESTACAS",
+        "Placas": "ABC-123-B",
+        "Estado fisico del vehículo": "REGULAR"
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="POST /api/vehiculos — Create a vehicle record">
+    Creates a new vehicle record. Send the fields as a JSON body.
+
+    <Warning>
+      Include the trailing space in `"CLAVE "` and the uppercase accented `Í` in `"MatrÍcula"` exactly as shown, or those fields will be stored under a different key.
+    </Warning>
+
+    **Request body example**
+
+    ```json
+    {
+      "CLAVE ": "VEH-099",
+      "Marca": "TOYOTA",
+      "Tipo": "PICK UP",
+      "Color": "GRIS",
+      "Placas": "XYZ-789-C",
+      "MatrÍcula": "M-0099",
+      "Serie": "JTFBT22P170123456",
+      "No. de Motor": "2TR-1234567",
+      "Tarjeta de circulación": "TC-2024-099",
+      "Verificación": "2025",
+      "Tenencia": "PAGADA",
+      "Estado fisico del vehículo": "BUENO",
+      "No. De Factura": "F-2024-0099",
+      "Valor Factura": 310000.00,
+      "Precio en libros": 310000.00,
+      "Nombre del Resguardante": "ROBERTO SILVA AGUILAR",
+      "Propiedad del Ayuntamiento / Comodato": "AYUNTAMIENTO",
+      "Ubicación": "PARQUE VEHICULAR MUNICIPAL",
+      "Observaciones": "Unidad nueva"
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl -X POST "https://api.example.com/api/vehiculos" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "CLAVE ": "VEH-099",
+        "Marca": "TOYOTA",
+        "Tipo": "PICK UP",
+        "Placas": "XYZ-789-C",
+        "Estado fisico del vehículo": "BUENO",
+        "Propiedad del Ayuntamiento / Comodato": "AYUNTAMIENTO"
+      }'
+    ```
+
+    **Response** — `201 Created`
+
+    ```json
+    {
+      "success": true,
+      "message": "Vehículo creado exitosamente",
+      "data": { "_id": "64c3d4e5f6a7b8c9d0e1f2a3", "..." }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="PUT / PATCH /api/vehiculos/:id — Update a vehicle">
+    Both `PUT` and `PATCH` apply a `$set` update — only the fields you include are changed. The rest of the document is preserved.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record to update.
+    </ParamField>
+
+    **Example — update physical condition**
+
+    ```bash
+    curl -X PATCH "https://api.example.com/api/vehiculos/64a1f2b3c4d5e6f7a8b9c0d1" \
+      -H "Content-Type: application/json" \
+      -d '{"Estado fisico del vehículo": "MALO"}'
+    ```
+  </Accordion>
+
+  <Accordion title="DELETE /api/vehiculos/:id — Delete a vehicle">
+    Permanently removes the record. Returns the deleted document's `_id`.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the record to delete.
+    </ParamField>
+
+    **Example**
+
+    ```bash
+    curl -X DELETE "https://api.example.com/api/vehiculos/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Vehículo eliminado exitosamente",
+      "data": { "_id": "64a1f2b3c4d5e6f7a8b9c0d1" }
+    }
+    ```
+  </Accordion>
+
+</AccordionGroup>
+
+---
+
+## Field schema
+
+MongoDB collection: `bienes_generales_parque_vehicular`
+
+<Note>
+  This collection uses **CamelCase** field names. Two fields have anomalies from the original municipal system — see the warnings below each affected field.
+</Note>
+
+<ResponseField name="_id" type="ObjectId">
+  Auto-generated MongoDB identifier.
+</ResponseField>
+
+<ResponseField name="No." type="number">
+  Sequential record number.
+</ResponseField>
+
+<ResponseField name="No. DE RESGUARDO" type="number">
+  Custody record number.
+</ResponseField>
+
+<ResponseField name="No. DE INVENTARIO" type="number">
+  Inventory number.
+</ResponseField>
+
+<ResponseField name="CLAVE " type="string">
+  Vehicle classification key. **The field name has a trailing space** — use `"CLAVE "` (with space) in all queries and body payloads.
+</ResponseField>
+
+<ResponseField name="Marca" type="string">
+  Vehicle make (e.g., `NISSAN`, `FORD`, `CHEVROLET`).
+</ResponseField>
+
+<ResponseField name="Tipo" type="string">
+  Vehicle type or body style (e.g., `ESTACAS`, `PICK UP`, `SEDAN`, `MOTOCICLETA`).
+</ResponseField>
+
+<ResponseField name="Año/Modelo" type="string | number">
+  Model year of the vehicle (e.g., `2019`).
+</ResponseField>
+
+<ResponseField name="Color" type="string">
+  Vehicle color.
+</ResponseField>
+
+<ResponseField name="Placas" type="string">
+  License plate number.
+</ResponseField>
+
+<ResponseField name="MatrÍcula" type="string">
+  Registration number. **The Í is uppercase and accented** — use `"MatrÍcula"` (capital Í) in all queries and body payloads.
+</ResponseField>
+
+<ResponseField name="Serie" type="string">
+  Vehicle Identification Number (VIN / chassis number).
+</ResponseField>
+
+<ResponseField name="No. de Motor" type="string">
+  Engine serial number.
+</ResponseField>
+
+<ResponseField name="Tarjeta de circulación" type="string | number">
+  Vehicle registration card reference. Stored as Mixed type.
+</ResponseField>
+
+<ResponseField name="Verificación" type="string">
+  Year of last emissions or technical verification.
+</ResponseField>
+
+<ResponseField name="Tenencia" type="string">
+  Annual vehicle ownership tax status (e.g., `PAGADA`).
+</ResponseField>
+
+<ResponseField name="Estado fisico del vehículo" type="string">
+  Physical condition of the vehicle. Typical values: `BUENO`, `REGULAR`, `MALO`.
+</ResponseField>
+
+<ResponseField name="Fecha de adquisición" type="string | number">
+  Acquisition date for the vehicle.
+</ResponseField>
+
+<ResponseField name="No. De Factura" type="string">
+  Invoice number for the original purchase.
+</ResponseField>
+
+<ResponseField name="Valor Factura" type="number | string">
+  Purchase price as listed on the invoice, in Mexican pesos. Stored as Mixed type.
+</ResponseField>
+
+<ResponseField name="Precio en libros" type="number | string">
+  Book value (depreciated value), in Mexican pesos. Stored as Mixed type.
+</ResponseField>
+
+<ResponseField name="Nombre del Resguardante" type="string">
+  Full name of the person assigned custody of the vehicle.
+</ResponseField>
+
+<ResponseField name="Propiedad del Ayuntamiento / Comodato" type="string">
+  Ownership mode. Values observed in the dataset: `AYUNTAMIENTO` (owned outright) or `COMODATO` (loan/temporary assignment).
+</ResponseField>
+
+<ResponseField name="Ubicación" type="string">
+  Current physical location of the vehicle.
+</ResponseField>
+
+<ResponseField name="Observaciones" type="string | null">
+  Free-text notes. Stored as Mixed type.
+</ResponseField>
+
+---
+
+## Filtering examples
+
+```bash
+# All Nissan vehicles
+curl "https://api.example.com/api/vehiculos?marca=NISSAN"
+
+# Vehicles in poor condition
+curl "https://api.example.com/api/vehiculos?estado=MALO"
+
+# Municipally-owned pick-ups
+curl "https://api.example.com/api/vehiculos?tipo=PICK+UP&propiedad=AYUNTAMIENTO"
+
+# Vehicles assigned to a specific custodian
+curl "https://api.example.com/api/vehiculos?resguardante=MARTINEZ"
+
+# Comodato vehicles (on loan)
+curl "https://api.example.com/api/vehiculos?propiedad=COMODATO"
+
+# Free-text search by plate fragment
+curl "https://api.example.com/api/vehiculos?q=ABC-123"
+```

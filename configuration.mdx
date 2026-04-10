@@ -1,0 +1,74 @@
+---
+title: "Configure the Patrimonio Municipal service"
+description: "Set the PORT, NODE_ENV, and MONGODB_URI environment variables to run the Patrimonio Municipal API in local development or on Render in production."
+---
+
+The service reads all runtime settings from environment variables loaded by [dotenv](https://github.com/motdotla/dotenv) at startup. You configure the service by creating a `.env` file in the project root before running `npm run dev` or `npm start`.
+
+<Warning>
+  Never commit `.env` to the repository. The project's `.gitignore` already excludes it, but double-check before pushing — your MongoDB Atlas credentials must stay private.
+</Warning>
+
+## Environment variables
+
+### `PORT`
+
+The TCP port the Express server listens on.
+
+| Environment | Default value |
+|---|---|
+| Local development | `3000` |
+| Render (production) | `10000` (set by Render automatically) |
+
+Render injects the `PORT` variable automatically when you deploy; you do not need to set it manually in the Render dashboard.
+
+### `NODE_ENV`
+
+Controls environment-specific behaviour in the service.
+
+| Value | Effect |
+|---|---|
+| `development` | morgan logs in `dev` format (coloured, concise) |
+| `production` | morgan logs in `combined` format (Apache-style, suitable for log aggregation) |
+
+### `MONGODB_URI`
+
+The full MongoDB connection string used by Mongoose to connect to MongoDB Atlas.
+
+The URI format differs between local development and production because MongoDB Atlas requires direct shard connections (with replicaSet parameters) when connecting from a local machine, but accepts the standard `mongodb+srv://` SRV record when connecting from a cloud host such as Render.
+
+<Info>
+  If you omit `tls=true`, `replicaSet`, and `authSource` from the local URI, Mongoose will fail with `Server selection timed out after 30000 ms`. These parameters are mandatory for direct Atlas connections outside of a cloud environment.
+</Info>
+
+## Setting up your .env file
+
+Create `.env` at the project root and populate it with the values for your environment.
+
+<CodeGroup>
+```env Local development
+PORT=3000
+NODE_ENV=development
+MONGODB_URI=mongodb://Arturo:<TU_PASSWORD>@ac-osoqmbj-shard-00-00.jy2fgtv.mongodb.net:27017,ac-osoqmbj-shard-00-01.jy2fgtv.mongodb.net:27017,ac-osoqmbj-shard-00-02.jy2fgtv.mongodb.net:27017/?tls=true&replicaSet=atlas-116cyi-shard-0&authSource=admin&retryWrites=true&w=majority
+```
+
+```env Production (Render)
+PORT=10000
+NODE_ENV=production
+MONGODB_URI=mongodb+srv://Arturo:<TU_PASSWORD>@cluster0.jy2fgtv.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0
+```
+</CodeGroup>
+
+Replace `<TU_PASSWORD>` with your actual MongoDB Atlas user password in both cases.
+
+## Required local URI parameters
+
+When connecting from your local machine, the `MONGODB_URI` must include all three of the following query parameters or the connection will time out:
+
+| Parameter | Required value |
+|---|---|
+| `tls` | `true` |
+| `replicaSet` | `atlas-116cyi-shard-0` |
+| `authSource` | `admin` |
+
+The production `mongodb+srv://` URI handles replication and TLS automatically through the SRV DNS record, so none of these parameters are needed in the Render environment.

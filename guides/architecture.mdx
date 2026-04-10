@@ -1,0 +1,153 @@
+---
+title: "Patrimonio Municipal service architecture"
+description: "Understand the MVC structure, crudFactory pattern, and modular route design that power the Patrimonio Municipal REST API microservice."
+---
+
+The Patrimonio Municipal microservice follows a Model-View-Controller (MVC) architecture built on Node.js, Express, and Mongoose. Each asset collection (muebles, cómputo, vehículos, inmuebles, balístico, control) is managed by its own controller, model, and router, while shared logic lives in the `crudFactory` utility. This separation makes it straightforward to add new collections or modify behavior for a single collection without touching the rest of the service.
+
+## Project directory structure
+
+```
+patrimonio-microservicio/
+├── src/
+│   ├── config/
+│   │   └── db.js                    # MongoDB Atlas connection
+│   ├── controllers/
+│   │   ├── index.js                 # Re-exports all controllers + global stats
+│   │   ├── globalController.js      # GET /api/stats and GET /api/search
+│   │   ├── muebleController.js
+│   │   ├── computoController.js
+│   │   ├── balisticoController.js
+│   │   ├── inmuebleController.js
+│   │   ├── vehiculoController.js
+│   │   ├── controlController.js
+│   │   ├── catalogoController.js
+│   │   └── crudFactory.js           # Generic CRUD controller factory
+│   ├── models/                      # Mongoose schemas
+│   ├── routes/                      # Express route definitions
+│   ├── middleware/                  # Global middleware (errors, not-found)
+│   └── index.js                     # Server entry point
+├── .env                             # Environment variables (do not commit)
+├── .gitignore
+├── package.json
+└── README.md
+```
+
+## The crudFactory pattern
+
+`crudFactory.js` is the heart of the service's reusability. You call `createCRUDController` with a Mongoose model and a list of string fields that should respond to free-text search. It returns seven ready-to-use handler functions that cover every standard CRUD operation plus statistics.
+
+```javascript
+export const createCRUDController = (Model, searchFields = []) => {
+  // returns: { getAll, getById, create, update, patch, remove, stats }
+};
+```
+
+Each returned handler:
+
+| Handler | HTTP method | Route | Description |
+|---------|-------------|-------|-------------|
+| `getAll` | GET | `/api/{collection}` | List with pagination, field filters, and free-text search |
+| `getById` | GET | `/api/{collection}/:id` | Fetch single document by MongoDB ObjectId |
+| `create` | POST | `/api/{collection}` | Create a new document |
+| `update` | PUT | `/api/{collection}/:id` | Replace document fields via `$set` |
+| `patch` | PATCH | `/api/{collection}/:id` | Partial update (same logic as `update`) |
+| `remove` | DELETE | `/api/{collection}/:id` | Delete document by ObjectId |
+| `stats` | GET | `/api/{collection}/stats` | Return total count for the collection |
+
+### How each collection controller uses crudFactory
+
+Every per-collection controller imports `createCRUDController`, passes its Mongoose model and the list of searchable fields, then re-exports the named handlers:
+
+```javascript
+import { createCRUDController } from "./crudFactory.js";
+import MiModelo from "../models/MiModelo.js";
+
+const SEARCH_FIELDS = ["campo1", "campo2"];
+export const { getAll, getById, create, update, patch, remove, stats } =
+  createCRUDController(MiModelo, SEARCH_FIELDS);
+```
+
+Individual controllers such as `muebleController.js` or `vehiculoController.js` may override specific handlers (for example, `stats`) to provide collection-specific aggregation pipelines (top brands, physical condition breakdown, etc.) while keeping the standard CRUD methods from the factory.
+
+## Routes structure
+
+`routes/index.js` composes the full API surface from two layers. Global routes handle cross-collection operations, and per-collection routers handle standard CRUD plus collection-specific stats.
+
+```javascript
+// Global routes
+router.get("/stats",  getGlobalStats);   // GET /api/stats
+router.get("/search", globalSearch);     // GET /api/search?q=
+
+// Per-collection routers
+router.use("/muebles",   mueblesRouter);
+router.use("/computo",   computoRouter);
+router.use("/balistico", balisticoRouter);
+router.use("/inmuebles", inmueblesRouter);
+router.use("/vehiculos", vehiculosRouter);
+router.use("/control",   controlRouter);
+router.use("/catalogo",  catalogoRouter);
+```
+
+Each collection router internally mounts:
+- `GET /` → `getAll`
+- `GET /stats` → `stats`
+- `GET /:id` → `getById`
+- `POST /` → `create`
+- `PUT /:id` → `update`
+- `PATCH /:id` → `patch`
+- `DELETE /:id` → `remove`
+
+## Middleware stack
+
+The middleware is registered in `src/index.js` in the following order:
+
+```javascript
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+
+// ... routes ...
+
+app.use(notFound);
+app.use(errorHandler);
+```
+
+| Middleware | Purpose |
+|-----------|---------|
+| `cors()` | Allows cross-origin requests from any origin |
+| `express.json()` | Parses `application/json` request bodies |
+| `express.urlencoded()` | Parses URL-encoded form bodies |
+| `morgan("dev")` | Colorized request logging in development |
+| `morgan("combined")` | Apache Combined Log format in production |
+| `notFound` | Catches any unmatched route and returns `404` |
+| `errorHandler` | Global error handler — converts unhandled errors to JSON |
+
+## Error flow through middleware
+
+When a controller calls `next(err)` or throws an unhandled exception, Express passes the error to the `errorHandler` middleware. The handler inspects the current response status code: if it is still `200` (no status was set before the error), it upgrades the response to `500`.
+
+```
+Request
+  └─► Route handler throws / calls next(err)
+        └─► errorHandler(err, req, res, next)
+              ├─ statusCode = res.statusCode === 200 ? 500 : res.statusCode
+              ├─ logs err.message (always)
+              ├─ logs err.stack   (development only)
+              └─ res.json({ success: false, message, stack? })
+```
+
+In development, the `stack` property is included in the response body to speed up debugging. In production, only `message` is returned.
+
+<CardGroup cols={2}>
+  <Card title="Filtering and search" icon="magnifying-glass" href="/guides/filtering-and-search">
+    Learn how to use query params, free-text search, and global search across collections.
+  </Card>
+  <Card title="Field naming conventions" icon="tag" href="/guides/field-naming">
+    Understand the uppercase vs CamelCase naming split and the critical field anomalies table.
+  </Card>
+  <Card title="Deployment" icon="rocket" href="/guides/deployment">
+    Deploy the service to Render with MongoDB Atlas in production.
+  </Card>
+</CardGroup>

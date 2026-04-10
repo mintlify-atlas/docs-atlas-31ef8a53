@@ -1,0 +1,111 @@
+{
+  "projectType": "api-service",
+  "projectName": "Patrimonio Municipal — Microservicio REST",
+  "projectDescription": "A REST microservice built with Node.js, Express, and MongoDB for managing municipal assets (furniture, computers, vehicles, real estate, ballistic equipment, and controlled goods) for the H. Ayuntamiento de Atotonilco de Tula.",
+  "theme": "luma",
+  "primaryColor": "#94cb04",
+  "lightColor": "#545454",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "configuration"]
+          },
+          {
+            "group": "Guides",
+            "pages": ["guides/architecture", "guides/filtering-and-search", "guides/field-naming", "guides/deployment"]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": ["api/overview", "api/global-endpoints"]
+          },
+          {
+            "group": "Collections",
+            "pages": [
+              "api/muebles",
+              "api/computo",
+              "api/balistico",
+              "api/inmuebles",
+              "api/vehiculos",
+              "api/control",
+              "api/catalogo"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Full CRUD operations for 7 municipal asset collections",
+    "Global search across all collections simultaneously",
+    "Dynamic filtering via query parameters per collection",
+    "MongoDB aggregation-based statistics per collection",
+    "Automatic pagination (up to 200 records per page)",
+    "Generic crudFactory for reusable controller generation",
+    "Modular MVC architecture with Express Router",
+    "MongoDB Atlas compatible with Render deployment support"
+  ],
+  "publicApiSurface": [
+    "GET /",
+    "GET /api/stats",
+    "GET /api/search?q={text}",
+    "GET /api/muebles",
+    "GET /api/muebles/stats",
+    "GET /api/muebles/:id",
+    "POST /api/muebles",
+    "PUT /api/muebles/:id",
+    "PATCH /api/muebles/:id",
+    "DELETE /api/muebles/:id",
+    "GET /api/computo",
+    "GET /api/computo/stats",
+    "GET /api/computo/:id",
+    "POST /api/computo",
+    "PUT /api/computo/:id",
+    "PATCH /api/computo/:id",
+    "DELETE /api/computo/:id",
+    "GET /api/balistico",
+    "GET /api/balistico/stats",
+    "GET /api/balistico/:id",
+    "POST /api/balistico",
+    "PUT /api/balistico/:id",
+    "PATCH /api/balistico/:id",
+    "DELETE /api/balistico/:id",
+    "GET /api/inmuebles",
+    "GET /api/inmuebles/stats",
+    "GET /api/inmuebles/:id",
+    "POST /api/inmuebles",
+    "PUT /api/inmuebles/:id",
+    "PATCH /api/inmuebles/:id",
+    "DELETE /api/inmuebles/:id",
+    "GET /api/vehiculos",
+    "GET /api/vehiculos/stats",
+    "GET /api/vehiculos/:id",
+    "POST /api/vehiculos",
+    "PUT /api/vehiculos/:id",
+    "PATCH /api/vehiculos/:id",
+    "DELETE /api/vehiculos/:id",
+    "GET /api/control",
+    "GET /api/control/stats",
+    "GET /api/control/:id",
+    "POST /api/control",
+    "PUT /api/control/:id",
+    "PATCH /api/control/:id",
+    "DELETE /api/control/:id",
+    "GET /api/catalogo",
+    "GET /api/catalogo/stats",
+    "GET /api/catalogo/:id",
+    "POST /api/catalogo",
+    "PUT /api/catalogo/:id",
+    "PATCH /api/catalogo/:id",
+    "DELETE /api/catalogo/:id"
+  ]
+}

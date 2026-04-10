@@ -1,0 +1,138 @@
+---
+title: "Filtering and searching municipal assets"
+description: "Use query parameters, per-collection field filters, and global free-text search to retrieve exactly the municipal asset records you need."
+---
+
+The Patrimonio Municipal API provides two complementary ways to narrow down results. You can apply **field filters** — named query parameters that map to specific MongoDB fields — or you can use the **free-text `q` parameter** to search across all searchable string fields in a collection at once. Both approaches support pagination and can be combined in the same request. For cross-collection discovery, a separate global search endpoint queries all six asset collections simultaneously.
+
+## Common query parameters
+
+Every collection endpoint (`/api/muebles`, `/api/computo`, etc.) accepts the following parameters:
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `q` | string | — | Free-text search across all searchable string fields in the collection |
+| `page` | number | `1` | Page number (minimum 1) |
+| `limit` | number | `50` | Records per page (maximum 200) |
+
+### Paginated list response format
+
+All `GET /api/{collection}` responses share the same envelope:
+
+```json
+{
+  "success": true,
+  "total": 1240,
+  "page": 1,
+  "limit": 50,
+  "pages": 25,
+  "data": [...]
+}
+```
+
+- `total` — total documents matching the current filter
+- `pages` — total number of pages at the requested `limit`
+- `data` — array of document objects for the current page
+
+## Per-collection specialized filters
+
+In addition to the common parameters, each collection exposes named filter parameters that map to specific MongoDB field names. All filters are applied as case-insensitive regex matches, so partial values work.
+
+### muebles
+
+| Parameter | MongoDB field |
+|-----------|--------------|
+| `unidad` | `UNIDAD ADMINISTRATIVA` |
+| `condicion` | `CONDICIÓN FÍSICA DEL BIEN` |
+| `resguardante` | `NOMBRE DEL RESGUARDANTE` |
+
+### computo
+
+| Parameter | MongoDB field |
+|-----------|--------------|
+| `marca` | `MARCA` |
+| `unidad` | `UNIDAD ADMINISTRATIVA` |
+| `condicion` | `CONDICIÓN FÍSICA DEL BIEN ` *(trailing space — see [field naming](/guides/field-naming))* |
+| `resguardante` | `NOMBRE DEL RESGUARDANTE` |
+
+### balistico
+
+| Parameter | MongoDB field |
+|-----------|--------------|
+| `resguardante` | `Nombre del resguardante` |
+
+### inmuebles
+
+| Parameter | MongoDB field |
+|-----------|--------------|
+| `uso` | `Uso o destino` |
+| `forma` | `Forma de adquisición` |
+| `situacion` | `Situación legal del bien inmueble` |
+| `responsable` | `Responsable de la guardia y custodia del documento que ampara la propiedad` |
+
+### vehiculos
+
+| Parameter | MongoDB field |
+|-----------|--------------|
+| `marca` | `Marca` |
+| `tipo` | `Tipo` |
+| `estado` | `Estado fisico del vehículo` |
+| `resguardante` | `Nombre del Resguardante` |
+| `propiedad` | `Propiedad del Ayuntamiento / Comodato` |
+
+### control
+
+| Parameter | MongoDB field |
+|-----------|--------------|
+| `unidad` | `UNIDAD ADMINISTRATIVA` |
+| `condicion` | `CONDICIÓN FÍSICA DEL BIEN` |
+| `resguardante` | `NOMBRE DEL RESGUARDANTE` |
+
+## Example requests
+
+```bash
+# Filter muebles by administrative unit and condition, page 1, 20 records
+curl "http://localhost:3000/api/muebles?unidad=REGLAMENTOS&condicion=MALO&page=1&limit=20"
+
+# Filter computo by brand
+curl "http://localhost:3000/api/computo?marca=PANASONIC"
+
+# Filter vehiculos by physical state and ownership
+curl "http://localhost:3000/api/vehiculos?estado=REGULAR&propiedad=AYUNTAMIENTO"
+
+# Free-text search for muebles records mentioning "escritorio"
+curl "http://localhost:3000/api/muebles?q=escritorio"
+```
+
+## Global search endpoint
+
+`GET /api/search?q={text}` runs your query across all six main asset collections simultaneously and returns up to 20 matches per collection.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `q` | string | Yes | Text to search. Returns `400` if omitted. |
+| `limit` | number | No | Results per collection (default `5`, max `20`) |
+
+**Response format:**
+
+```json
+{
+  "success": true,
+  "query": "escritorio",
+  "total_resultados": 12,
+  "data": {
+    "muebles": [...],
+    "computo": [...],
+    "balistico": [...],
+    "inmuebles": [...],
+    "vehiculos": [...],
+    "control": [...]
+  }
+}
+```
+
+Each collection key contains an array of matching document objects. Collections with no matches return an empty array. The `total_resultados` field sums the actual result counts across all collections — it is not a database total, it reflects only the documents returned in this response.
+
+<Tip>
+Use `GET /api/search?q=` for initial discovery when you do not know which collection holds a record. Once you identify the collection and the relevant field values, switch to per-collection field filters (`?unidad=`, `?marca=`, etc.) for production queries — they are more precise and use indexed fields.
+</Tip>

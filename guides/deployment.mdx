@@ -1,0 +1,90 @@
+---
+title: "Deploy Patrimonio Municipal to Render"
+description: "Deploy the Patrimonio Municipal REST API to Render PaaS with a MongoDB Atlas cluster as the database backend, including environment variable configuration."
+---
+
+The Patrimonio Municipal service is designed to run on [Render](https://render.com) as a Node.js web service, backed by a MongoDB Atlas cluster. Render handles TLS termination, process management, and automatic restarts, while Atlas provides the managed database. The service reads all configuration from environment variables, so no code changes are needed between environments.
+
+## Prerequisites
+
+- A MongoDB Atlas account with a cluster provisioned and a database user created
+- A Render account
+- The service code pushed to a GitHub repository
+
+## Deploy steps
+
+<Steps>
+  <Step title="Create a Web Service on Render">
+    In the Render dashboard, select **New > Web Service** and connect your GitHub repository. Render will detect the Node.js project automatically.
+  </Step>
+
+  <Step title="Set the build command">
+    In the service settings, set the **Build Command** to:
+
+    ```bash
+    npm install
+    ```
+  </Step>
+
+  <Step title="Set the start command">
+    Set the **Start Command** to:
+
+    ```bash
+    npm start
+    ```
+
+    This runs the `start` script defined in `package.json`, which launches the Express server via `node src/index.js`.
+  </Step>
+
+  <Step title="Add environment variables">
+    In the **Environment** section of the Render service, add the following variables:
+
+    | Key | Value |
+    |-----|-------|
+    | `PORT` | `10000` |
+    | `NODE_ENV` | `production` |
+    | `MONGODB_URI` | Your Atlas SRV connection string (see below) |
+
+    <Note>
+      Render assigns port `10000` to web services. You must set `PORT=10000` explicitly so the Express server binds to the correct port. Any other port value will cause Render's health checks to fail.
+    </Note>
+  </Step>
+
+  <Step title="Deploy">
+    Click **Create Web Service**. Render will pull the code, run `npm install`, and start the server. Monitor the build logs to confirm a successful database connection.
+  </Step>
+</Steps>
+
+## MongoDB connection URIs
+
+The service uses two different URI formats depending on the environment.
+
+**Production (Render) — SRV format:**
+
+```
+mongodb+srv://Arturo:<PASSWORD>@cluster0.jy2fgtv.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0
+```
+
+**Local development — direct shard connection:**
+
+```
+mongodb://Arturo:<PASSWORD>@ac-osoqmbj-shard-00-00.jy2fgtv.mongodb.net:27017,ac-osoqmbj-shard-00-01.jy2fgtv.mongodb.net:27017,ac-osoqmbj-shard-00-02.jy2fgtv.mongodb.net:27017/?tls=true&replicaSet=atlas-116cyi-shard-0&authSource=admin&retryWrites=true&w=majority
+```
+
+<Warning>
+Do not use the local development URI in production. The direct shard connection string bypasses DNS SRV resolution and will fail on Render's network. Always use the `mongodb+srv://` SRV URI for production deployments.
+</Warning>
+
+## Known connection issue
+
+### `Server selection timed out after 30000 ms`
+
+**Cause:** This error occurs when the local development URI is missing the required Atlas replica set parameters. Without `tls=true`, `replicaSet=atlas-116cyi-shard-0`, and `authSource=admin`, the MongoDB driver cannot authenticate against the Atlas cluster shards.
+
+**Fix:** Ensure your local `.env` file uses the full direct shard URI with all three parameters:
+
+```env
+MONGODB_URI=mongodb://Arturo:<PASSWORD>@ac-osoqmbj-shard-00-00.jy2fgtv.mongodb.net:27017,...?tls=true&replicaSet=atlas-116cyi-shard-0&authSource=admin&retryWrites=true&w=majority
+```
+
+This error does not occur in production when using the SRV URI because the driver resolves the replica set configuration automatically via DNS.

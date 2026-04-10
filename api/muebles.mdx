@@ -1,0 +1,324 @@
+---
+title: "Muebles — Office furniture asset endpoints"
+description: "List, filter, and manage office furniture records in the bienes_generales_muebles collection. Supports pagination, free-text search, and condition/unit filters."
+---
+
+The `/api/muebles` endpoints give you full CRUD access to the `bienes_generales_muebles` collection, which tracks office furniture assets held by municipal administrative units. Every record identifies the custodian, physical location, acquisition data, and current condition of each item. You can filter results by administrative unit, physical condition, or custodian name, and search across all 14 string fields using the `q` parameter.
+
+<Warning>
+  The field `"FECHA DE ADQUISICIÓN "` has a **trailing space** in its name as stored in MongoDB. You must include the trailing space exactly when querying or writing this field in request bodies.
+</Warning>
+
+---
+
+## Common query parameters
+
+All list endpoints share these parameters.
+
+<ParamField query="q" type="string">
+  Free-text search across all 14 string fields using a case-insensitive regex. Returns records matching the pattern in any searchable field.
+</ParamField>
+
+<ParamField query="page" type="number" default="1">
+  Page number (minimum 1).
+</ParamField>
+
+<ParamField query="limit" type="number" default="50">
+  Records per page. Maximum 200.
+</ParamField>
+
+---
+
+## Endpoints
+
+<AccordionGroup>
+
+  <Accordion title="GET /api/muebles — List furniture records">
+
+    Returns a paginated list of furniture records. You can narrow results with the specialized filter params below in addition to the common params.
+
+    **Additional query parameters**
+
+    <ParamField query="unidad" type="string">
+      Filters by `UNIDAD ADMINISTRATIVA` using a case-insensitive regex. Example: `?unidad=REGLAMENTOS`
+    </ParamField>
+
+    <ParamField query="condicion" type="string">
+      Filters by `CONDICIÓN FÍSICA DEL BIEN`. Typical values: `BUENO`, `REGULAR`, `MALO`.
+    </ParamField>
+
+    <ParamField query="resguardante" type="string">
+      Filters by `NOMBRE DEL RESGUARDANTE` using a case-insensitive regex.
+    </ParamField>
+
+    **Response**
+
+    <ResponseField name="success" type="boolean" required>Whether the request succeeded.</ResponseField>
+    <ResponseField name="total" type="number" required>Total records matching the current filter.</ResponseField>
+    <ResponseField name="page" type="number" required>Current page number.</ResponseField>
+    <ResponseField name="limit" type="number" required>Records per page in this response.</ResponseField>
+    <ResponseField name="pages" type="number" required>Total number of pages.</ResponseField>
+    <ResponseField name="data" type="object[]" required>Array of furniture document objects.</ResponseField>
+
+    ```bash
+    # List first page (default 50 records)
+    curl "https://api.example.com/api/muebles"
+
+    # Filter by administrative unit
+    curl "https://api.example.com/api/muebles?unidad=REGLAMENTOS"
+
+    # Filter by condition
+    curl "https://api.example.com/api/muebles?condicion=MALO"
+
+    # Free-text search
+    curl "https://api.example.com/api/muebles?q=escritorio"
+
+    # Combine filters with pagination
+    curl "https://api.example.com/api/muebles?unidad=SISTEMAS&condicion=BUENO&page=2&limit=25"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "total": 1240,
+      "page": 1,
+      "limit": 50,
+      "pages": 25,
+      "data": [
+        {
+          "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+          "NO. DE RESGUARDO": 1,
+          "NO. DE INVENTARIO": 1,
+          "CLAVE ARMONIZADA": "5111-REM-001-11",
+          "NOMBRE DEL RESGUARDANTE": "FERNANDO FARIAS ESTRADA",
+          "UNIDAD ADMINISTRATIVA": "REGLAMENTOS Y ESPECTACULOS",
+          "UBICACIÓN ACTUAL": "REGLAMENTOS Y ESPECTACULOS",
+          "DESCRIPCIÓN FÍSICA DEL BIEN": "ESCRITORIO DE MADERA CON 2 CAJONES",
+          "MARCA": "S/M",
+          "MODELO": "S/M",
+          "NO. DE SERIE": "S/F",
+          "FACTURA O DOCUMENTO QUE AMPARA": "S/F",
+          "FECHA DE ADQUISICIÓN ": null,
+          "VALOR DE ADQUISICIÓN": null,
+          "CONDICIÓN FÍSICA DEL BIEN": "MALO"
+        }
+      ]
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="GET /api/muebles/stats — Collection statistics">
+
+    Returns aggregate statistics for the entire `bienes_generales_muebles` collection.
+
+    **Response**
+
+    <ResponseField name="success" type="boolean" required>Whether the request succeeded.</ResponseField>
+    <ResponseField name="data" type="object" required>
+      <Expandable title="properties">
+        <ResponseField name="total" type="number" required>Total number of furniture records.</ResponseField>
+        <ResponseField name="por_condicion" type="object[]" required>
+          Count of records grouped by physical condition, sorted descending. Each entry contains `_id` (condition value) and `count`.
+        </ResponseField>
+        <ResponseField name="top_unidades" type="object[]" required>
+          Top 10 administrative units by record count. Each entry contains `_id` (unit name) and `count`.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    ```bash
+    curl "https://api.example.com/api/muebles/stats"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "total": 1240,
+        "por_condicion": [
+          { "_id": "MALO", "count": 540 },
+          { "_id": "REGULAR", "count": 400 },
+          { "_id": "BUENO", "count": 300 }
+        ],
+        "top_unidades": [
+          { "_id": "REGLAMENTOS Y ESPECTACULOS", "count": 120 }
+        ]
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="GET /api/muebles/:id — Get single record">
+
+    Returns a single furniture record by its MongoDB ObjectId.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document.
+    </ParamField>
+
+    Returns `404` if no record exists with that ID, and `400` if the ID format is invalid.
+
+    ```bash
+    curl "https://api.example.com/api/muebles/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+        "NO. DE RESGUARDO": 1,
+        "NO. DE INVENTARIO": 1,
+        "CLAVE ARMONIZADA": "5111-REM-001-11",
+        "NOMBRE DEL RESGUARDANTE": "FERNANDO FARIAS ESTRADA",
+        "UNIDAD ADMINISTRATIVA": "REGLAMENTOS Y ESPECTACULOS",
+        "UBICACIÓN ACTUAL": "REGLAMENTOS Y ESPECTACULOS",
+        "DESCRIPCIÓN FÍSICA DEL BIEN": "ESCRITORIO DE MADERA CON 2 CAJONES",
+        "MARCA": "S/M",
+        "MODELO": "S/M",
+        "NO. DE SERIE": "S/F",
+        "FACTURA O DOCUMENTO QUE AMPARA": "S/F",
+        "FECHA DE ADQUISICIÓN ": null,
+        "VALOR DE ADQUISICIÓN": null,
+        "CONDICIÓN FÍSICA DEL BIEN": "MALO"
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /api/muebles — Create a record">
+
+    Creates a new furniture record. Pass the document fields as a JSON body. Field names must match the schema exactly, including the trailing space in `"FECHA DE ADQUISICIÓN "`.
+
+    ```bash
+    curl -X POST "https://api.example.com/api/muebles" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "NO. DE RESGUARDO": 999,
+        "NO. DE INVENTARIO": 999,
+        "CLAVE ARMONIZADA": "5111-REM-001-99",
+        "NOMBRE DEL RESGUARDANTE": "ARTURO LOPEZ CASTILLO",
+        "UNIDAD ADMINISTRATIVA": "SISTEMAS",
+        "UBICACIÓN ACTUAL": "OFICINA SISTEMAS",
+        "DESCRIPCIÓN FÍSICA DEL BIEN": "SILLA ERGONÓMICA",
+        "MARCA": "TRUPER",
+        "MODELO": "S/M",
+        "NO. DE SERIE": "S/F",
+        "FACTURA O DOCUMENTO QUE AMPARA": "S/F",
+        "FECHA DE ADQUISICIÓN ": null,
+        "VALOR DE ADQUISICIÓN": 1200.00,
+        "CONDICIÓN FÍSICA DEL BIEN": "BUENO"
+      }'
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Mueble creado exitosamente",
+      "data": {
+        "_id": "64a1f2b3c4d5e6f7a8b9c0d2",
+        "NO. DE RESGUARDO": 999,
+        "CONDICIÓN FÍSICA DEL BIEN": "BUENO"
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="PUT /api/muebles/:id — Replace a record">
+
+    Replaces the specified fields of a furniture record. The controller applies `$set` internally, so you can send a partial body and only the provided fields will be updated. Returns `404` if the record is not found.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to update.
+    </ParamField>
+
+    ```bash
+    curl -X PUT "https://api.example.com/api/muebles/64a1f2b3c4d5e6f7a8b9c0d1" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "CONDICIÓN FÍSICA DEL BIEN": "REGULAR",
+        "UBICACIÓN ACTUAL": "BODEGA MUNICIPAL"
+      }'
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Mueble actualizado exitosamente",
+      "data": { "_id": "64a1f2b3c4d5e6f7a8b9c0d1", "CONDICIÓN FÍSICA DEL BIEN": "REGULAR" }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="PATCH /api/muebles/:id — Partial update">
+
+    Behaves identically to `PUT`. Both methods apply `$set` on the fields you provide, leaving all other fields unchanged.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to update.
+    </ParamField>
+
+    ```bash
+    curl -X PATCH "https://api.example.com/api/muebles/64a1f2b3c4d5e6f7a8b9c0d1" \
+      -H "Content-Type: application/json" \
+      -d '{"CONDICIÓN FÍSICA DEL BIEN": "REGULAR"}'
+    ```
+
+  </Accordion>
+
+  <Accordion title="DELETE /api/muebles/:id — Delete a record">
+
+    Permanently deletes the furniture record. Returns `404` if the record is not found.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to delete.
+    </ParamField>
+
+    ```bash
+    curl -X DELETE "https://api.example.com/api/muebles/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Mueble eliminado exitosamente",
+      "data": { "_id": "64a1f2b3c4d5e6f7a8b9c0d1" }
+    }
+    ```
+
+  </Accordion>
+
+</AccordionGroup>
+
+---
+
+## Field schema
+
+The table below documents every field in the `bienes_generales_muebles` collection.
+
+| Field | Type | Notes |
+|---|---|---|
+| `_id` | ObjectId | Auto-generated by MongoDB. |
+| `NO. DE RESGUARDO` | number | Custody number. |
+| `NO. DE INVENTARIO` | number | Inventory number. |
+| `CLAVE ARMONIZADA` | string | Harmonized classification key. |
+| `NOMBRE DEL RESGUARDANTE` | string | Full name of the custodian. |
+| `UNIDAD ADMINISTRATIVA` | string | Administrative unit holding the asset. |
+| `UBICACIÓN ACTUAL` | string | Current physical location. |
+| `DESCRIPCIÓN FÍSICA DEL BIEN` | string | Physical description of the item. |
+| `MARCA` | string | Brand. `S/M` when not applicable. |
+| `MODELO` | string | Model. `S/M` when not applicable. |
+| `NO. DE SERIE` | string | Serial number. `S/F` when not applicable. |
+| `FACTURA O DOCUMENTO QUE AMPARA` | string | Invoice or supporting document reference. |
+| `FECHA DE ADQUISICIÓN ` | date \| null | Acquisition date. ⚠️ Field name has a trailing space. |
+| `VALOR DE ADQUISICIÓN` | number \| null | Acquisition value in MXN. |
+| `CONDICIÓN FÍSICA DEL BIEN` | string | Physical condition: `BUENO`, `REGULAR`, or `MALO`. |
+
+<Warning>
+  `"FECHA DE ADQUISICIÓN "` — the field name stored in MongoDB ends with a space character. Any POST/PUT/PATCH body or direct MongoDB query must use `"FECHA DE ADQUISICIÓN "` (with the trailing space) to target this field correctly. Omitting the space will create a separate field.
+</Warning>

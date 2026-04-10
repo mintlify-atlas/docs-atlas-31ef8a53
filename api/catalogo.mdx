@@ -1,0 +1,352 @@
+---
+title: "Catálogo — Harmonized asset catalog endpoints"
+description: "Browse and search the harmonized asset classification catalog (bienes_generales_catalogo) that links harmonized sub-accounts to expenditure-object classifiers."
+---
+
+The `/api/catalogo` endpoints expose the reference catalog that maps every asset type to its harmonized accounting sub-account and its expenditure-object classifier, as required by Mexican fiscal accountability law. Unlike the other collections in this API, the catalog is a **reference table** — it is not an inventory of physical assets and is therefore excluded from the `total_bienes` count in `GET /api/stats`.
+
+The raw MongoDB documents store data in two deeply nested objects with long Spanish key names. The controller automatically **flattens** each document before returning it, so you work with short, predictable field names (`subcuenta_clave`, `subcuenta_descripcion`, `clasificador_codigo`, `clasificador_descripcion`) rather than the verbose originals. The raw structure is always available under the `_raw` key if you need it.
+
+<Info>
+  The catalog does **not** support the specialized filter params available on other collections (e.g., `unidad`, `condicion`, `marca`). You can search by key, description, or classifier using `q=`, and you can paginate with `page=` and `limit=`.
+</Info>
+
+---
+
+## Raw vs. flattened structure
+
+The controller transforms each MongoDB document before sending it to the client.
+
+**Raw MongoDB document**
+
+```json
+{
+  "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+  "SUBCUENTAS ARMONIZADAS PARA DAR CUMPLIMIENTO CON LA LEY DE CONTABILIDAD": {
+    "clave": "1.2.4.1.1",
+    "descripcion": "Muebles de Oficina y Estantería"
+  },
+  "CLASIFICADOR POR OBJETO DE GASTO": {
+    "codigo": 511,
+    "descripcion": "Muebles de Oficina y Estantería"
+  }
+}
+```
+
+**API response (flattened)**
+
+```json
+{
+  "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+  "subcuenta_clave": "1.2.4.1.1",
+  "subcuenta_descripcion": "Muebles de Oficina y Estantería",
+  "clasificador_codigo": 511,
+  "clasificador_descripcion": "Muebles de Oficina y Estantería",
+  "_raw": {
+    "SUBCUENTAS ARMONIZADAS PARA DAR CUMPLIMIENTO CON LA LEY DE CONTABILIDAD": {
+      "clave": "1.2.4.1.1",
+      "descripcion": "Muebles de Oficina y Estantería"
+    },
+    "CLASIFICADOR POR OBJETO DE GASTO": {
+      "codigo": 511,
+      "descripcion": "Muebles de Oficina y Estantería"
+    }
+  }
+}
+```
+
+---
+
+## Endpoints
+
+<AccordionGroup>
+
+  <Accordion title="GET /api/catalogo — List all catalog entries">
+    Returns a paginated list of catalog entries, each flattened as described above.
+
+    **Query parameters**
+
+    <ParamField query="q" type="string">
+      Search across three fields: harmonized sub-account key (`subcuentas.clave`), harmonized sub-account description (`subcuentas.descripcion`), and expenditure-object classifier description (`clasificador.descripcion`). Case-insensitive regex.
+    </ParamField>
+
+    <ParamField query="page" type="number" default="1">
+      Page number. Minimum 1.
+    </ParamField>
+
+    <ParamField query="limit" type="number" default="50">
+      Records per page. Maximum 200.
+    </ParamField>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "total": 75,
+      "page": 1,
+      "limit": 50,
+      "pages": 2,
+      "data": [
+        {
+          "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+          "subcuenta_clave": "1.2.4.1.1",
+          "subcuenta_descripcion": "Muebles de Oficina y Estantería",
+          "clasificador_codigo": 511,
+          "clasificador_descripcion": "Muebles de Oficina y Estantería",
+          "_raw": { "..." }
+        },
+        {
+          "_id": "64a1f2b3c4d5e6f7a8b9c0d2",
+          "subcuenta_clave": "1.2.4.2.1",
+          "subcuenta_descripcion": "Equipo de Cómputo y de Tecnologías de la Información",
+          "clasificador_codigo": 515,
+          "clasificador_descripcion": "Bienes Informáticos",
+          "_raw": { "..." }
+        }
+      ]
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/catalogo?page=1&limit=50"
+    ```
+  </Accordion>
+
+  <Accordion title="GET /api/catalogo/stats — Collection statistics">
+    Returns the total number of catalog entries and the collection name. The catalog is excluded from the global `total_bienes` in `GET /api/stats` because it is a classification reference, not an asset inventory.
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "total": 75,
+        "coleccion": "bienes_generales_catalogo"
+      }
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/catalogo/stats"
+    ```
+  </Accordion>
+
+  <Accordion title="GET /api/catalogo/:id — Get a single catalog entry">
+    Returns one catalog entry by its MongoDB ObjectId, with the same flattened structure used in the list endpoint.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the catalog entry.
+    </ParamField>
+
+    **Example**
+
+    ```bash
+    curl "https://api.example.com/api/catalogo/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "_id": "64a1f2b3c4d5e6f7a8b9c0d1",
+        "subcuenta_clave": "1.2.4.1.1",
+        "subcuenta_descripcion": "Muebles de Oficina y Estantería",
+        "clasificador_codigo": 511,
+        "clasificador_descripcion": "Muebles de Oficina y Estantería",
+        "_raw": {
+          "SUBCUENTAS ARMONIZADAS PARA DAR CUMPLIMIENTO CON LA LEY DE CONTABILIDAD": {
+            "clave": "1.2.4.1.1",
+            "descripcion": "Muebles de Oficina y Estantería"
+          },
+          "CLASIFICADOR POR OBJETO DE GASTO": {
+            "codigo": 511,
+            "descripcion": "Muebles de Oficina y Estantería"
+          }
+        }
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="POST /api/catalogo — Create a catalog entry">
+    Creates a new catalog entry. The request body must use the **raw nested structure** that matches the MongoDB schema — not the flattened field names.
+
+    **Request body example**
+
+    ```json
+    {
+      "SUBCUENTAS ARMONIZADAS PARA DAR CUMPLIMIENTO CON LA LEY DE CONTABILIDAD": {
+        "clave": "1.2.4.9.1",
+        "descripcion": "Otros Muebles y Enseres"
+      },
+      "CLASIFICADOR POR OBJETO DE GASTO": {
+        "codigo": 519,
+        "descripcion": "Otros Muebles y Enseres"
+      }
+    }
+    ```
+
+    **Example**
+
+    ```bash
+    curl -X POST "https://api.example.com/api/catalogo" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "SUBCUENTAS ARMONIZADAS PARA DAR CUMPLIMIENTO CON LA LEY DE CONTABILIDAD": {
+          "clave": "1.2.4.9.1",
+          "descripcion": "Otros Muebles y Enseres"
+        },
+        "CLASIFICADOR POR OBJETO DE GASTO": {
+          "codigo": 519,
+          "descripcion": "Otros Muebles y Enseres"
+        }
+      }'
+    ```
+
+    **Response** — `201 Created`
+
+    ```json
+    {
+      "success": true,
+      "message": "Catálogo creado",
+      "data": { "_id": "64e7f8a9b0c1d2e3f4a5b6c7", "..." }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="PUT /api/catalogo/:id — Update a catalog entry">
+    Updates an existing catalog entry using `$set`. Send the fields you want to change using the raw nested key names.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the catalog entry to update.
+    </ParamField>
+
+    **Example — update the harmonized description**
+
+    ```bash
+    curl -X PUT "https://api.example.com/api/catalogo/64a1f2b3c4d5e6f7a8b9c0d1" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "SUBCUENTAS ARMONIZADAS PARA DAR CUMPLIMIENTO CON LA LEY DE CONTABILIDAD": {
+          "clave": "1.2.4.1.1",
+          "descripcion": "Muebles de Oficina, Estantería y Archiveros"
+        }
+      }'
+    ```
+  </Accordion>
+
+  <Accordion title="DELETE /api/catalogo/:id — Delete a catalog entry">
+    Permanently removes the catalog entry. Returns the deleted document's `_id`.
+
+    **Path parameter**
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the entry to delete.
+    </ParamField>
+
+    **Example**
+
+    ```bash
+    curl -X DELETE "https://api.example.com/api/catalogo/64a1f2b3c4d5e6f7a8b9c0d1"
+    ```
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Catálogo eliminado",
+      "data": { "_id": "64a1f2b3c4d5e6f7a8b9c0d1" }
+    }
+    ```
+  </Accordion>
+
+</AccordionGroup>
+
+---
+
+## Field schema
+
+MongoDB collection: `bienes_generales_catalogo`
+
+The schema stores data in two nested sub-documents. The API always returns the flattened version; the nested original is available in `_raw`.
+
+<ResponseField name="_id" type="ObjectId">
+  Auto-generated MongoDB identifier.
+</ResponseField>
+
+<ResponseField name="subcuenta_clave" type="string">
+  Harmonized sub-account key from the Ley de Contabilidad Gubernamental (e.g., `"1.2.4.1.1"`). Sourced from the nested `SUBCUENTAS ARMONIZADAS...` object.
+</ResponseField>
+
+<ResponseField name="subcuenta_descripcion" type="string">
+  Human-readable description of the harmonized sub-account (e.g., `"Muebles de Oficina y Estantería"`).
+</ResponseField>
+
+<ResponseField name="clasificador_codigo" type="number">
+  Numeric code from the Clasificador por Objeto de Gasto (e.g., `511`). Sourced from the nested `CLASIFICADOR POR OBJETO DE GASTO` object.
+</ResponseField>
+
+<ResponseField name="clasificador_descripcion" type="string">
+  Human-readable description of the expenditure-object classifier.
+</ResponseField>
+
+<ResponseField name="_raw" type="object">
+  The original MongoDB document with the full nested structure, returned as-is. Useful when you need the exact field names for POST/PUT payloads or for verifying the source data.
+
+  <Expandable title="properties">
+    <ResponseField name="SUBCUENTAS ARMONIZADAS PARA DAR CUMPLIMIENTO CON LA LEY DE CONTABILIDAD" type="object">
+      <Expandable title="properties">
+        <ResponseField name="clave" type="string">
+          Harmonized sub-account key.
+        </ResponseField>
+        <ResponseField name="descripcion" type="string">
+          Sub-account description.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="CLASIFICADOR POR OBJETO DE GASTO" type="object">
+      <Expandable title="properties">
+        <ResponseField name="codigo" type="number">
+          Expenditure-object classifier code.
+        </ResponseField>
+        <ResponseField name="descripcion" type="string">
+          Classifier description.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## Search examples
+
+```bash
+# Search by sub-account key prefix
+curl "https://api.example.com/api/catalogo?q=1.2.4"
+
+# Search by description keyword
+curl "https://api.example.com/api/catalogo?q=computo"
+
+# Search by classifier description
+curl "https://api.example.com/api/catalogo?q=vehiculos"
+
+# Paginate through all entries
+curl "https://api.example.com/api/catalogo?page=2&limit=25"
+
+# Get a specific entry by ID
+curl "https://api.example.com/api/catalogo/64a1f2b3c4d5e6f7a8b9c0d1"
+```

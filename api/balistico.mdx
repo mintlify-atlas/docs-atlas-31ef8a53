@@ -1,0 +1,298 @@
+---
+title: "Balístico — Ballistic equipment endpoints"
+description: "CRUD endpoints for ballistic gear records. Filter by custodian, search 6 fields, and get unit-count statistics grouped by equipment type (chaleco, casco, etc.)."
+---
+
+The `/api/balistico` endpoints provide full CRUD access to the `bienes_generales_equipo_balistico` collection, which tracks ballistic vests, helmets, shields, and other protective equipment held by municipal security units. The collection has a simpler schema than muebles or computo — it has no inventory number, no administrative unit field, and no acquisition data. The only available specialized filter is `resguardante`. Statistics aggregate the total number of physical units per equipment type by summing the `Unidad` quantity field.
+
+<Info>
+  This collection uses **CamelCase** field names (e.g., `"Nombre del resguardante"`, `"Descripción"`) unlike the muebles, computo, and control collections which use all-uppercase field names. Make sure you match the exact casing when constructing request bodies or direct queries.
+</Info>
+
+<Info>
+  `"Unidad"` is a **numeric quantity** — it represents how many physical units a record accounts for (e.g., 10 vests). It is not an administrative department name. The stats endpoint sums this field to calculate total units per equipment type.
+</Info>
+
+---
+
+## Common query parameters
+
+All list endpoints share these parameters.
+
+<ParamField query="q" type="string">
+  Free-text search across 6 string fields (`Nombre del resguardante`, `Descripción`, `Marca`, `Modelo`, `No. Serie`, `Observaciones`) using a case-insensitive regex.
+</ParamField>
+
+<ParamField query="page" type="number" default="1">
+  Page number (minimum 1).
+</ParamField>
+
+<ParamField query="limit" type="number" default="50">
+  Records per page. Maximum 200.
+</ParamField>
+
+---
+
+## Endpoints
+
+<AccordionGroup>
+
+  <Accordion title="GET /api/balistico — List ballistic equipment records">
+
+    Returns a paginated list of ballistic equipment records. You can narrow results by custodian name in addition to the common params.
+
+    **Additional query parameters**
+
+    <ParamField query="resguardante" type="string">
+      Filters by `Nombre del resguardante` using a case-insensitive regex. Note the CamelCase field name — different from `NOMBRE DEL RESGUARDANTE` used in muebles and computo. Example: `?resguardante=TOVAR`
+    </ParamField>
+
+    **Response**
+
+    <ResponseField name="success" type="boolean" required>Whether the request succeeded.</ResponseField>
+    <ResponseField name="total" type="number" required>Total records matching the current filter.</ResponseField>
+    <ResponseField name="page" type="number" required>Current page number.</ResponseField>
+    <ResponseField name="limit" type="number" required>Records per page in this response.</ResponseField>
+    <ResponseField name="pages" type="number" required>Total number of pages.</ResponseField>
+    <ResponseField name="data" type="object[]" required>Array of ballistic equipment document objects.</ResponseField>
+
+    ```bash
+    # List all records
+    curl "https://api.example.com/api/balistico"
+
+    # Filter by custodian name
+    curl "https://api.example.com/api/balistico?resguardante=TOVAR"
+
+    # Free-text search
+    curl "https://api.example.com/api/balistico?q=chaleco"
+
+    # Paginate
+    curl "https://api.example.com/api/balistico?page=1&limit=10"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "total": 200,
+      "page": 1,
+      "limit": 50,
+      "pages": 4,
+      "data": [
+        {
+          "_id": "64c3d4e5f6a7b8c9d0e1f2a3",
+          "Nombre del resguardante": "ALBERTO TOVAR CORONADO",
+          "Unidad": 10,
+          "Descripción": "CHALECOS PLAQUERO",
+          "Marca": "S/M",
+          "Modelo": "S/M",
+          "No. Serie": "S/F",
+          "Observaciones": "En buen estado"
+        }
+      ]
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="GET /api/balistico/stats — Collection statistics">
+
+    Returns aggregate statistics for the `bienes_generales_equipo_balistico` collection. The `por_tipo` breakdown groups records by `Descripción` and sums the `Unidad` field to show total physical units per equipment type alongside the number of individual records.
+
+    **Response**
+
+    <ResponseField name="success" type="boolean" required>Whether the request succeeded.</ResponseField>
+    <ResponseField name="data" type="object" required>
+      <Expandable title="properties">
+        <ResponseField name="total" type="number" required>Total number of ballistic equipment records (document count, not unit count).</ResponseField>
+        <ResponseField name="por_tipo" type="object[]" required>
+          Records grouped by equipment type (`Descripción`), sorted by `totalUnidades` descending. Each entry contains:
+          - `_id` — equipment description (type name)
+          - `totalUnidades` — sum of the `Unidad` field across all records of this type
+          - `registros` — number of individual documents of this type
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    ```bash
+    curl "https://api.example.com/api/balistico/stats"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "total": 200,
+        "por_tipo": [
+          {
+            "_id": "CHALECOS PLAQUERO",
+            "totalUnidades": 85,
+            "registros": 12
+          },
+          {
+            "_id": "CASCO BALÍSTICO",
+            "totalUnidades": 40,
+            "registros": 5
+          }
+        ]
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="GET /api/balistico/:id — Get single record">
+
+    Returns a single ballistic equipment record by its MongoDB ObjectId.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document.
+    </ParamField>
+
+    Returns `404` if no record exists with that ID, and `400` if the ID format is invalid.
+
+    ```bash
+    curl "https://api.example.com/api/balistico/64c3d4e5f6a7b8c9d0e1f2a3"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "_id": "64c3d4e5f6a7b8c9d0e1f2a3",
+        "Nombre del resguardante": "ALBERTO TOVAR CORONADO",
+        "Unidad": 10,
+        "Descripción": "CHALECOS PLAQUERO",
+        "Marca": "S/M",
+        "Modelo": "S/M",
+        "No. Serie": "S/F",
+        "Observaciones": "En buen estado"
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="POST /api/balistico — Create a record">
+
+    Creates a new ballistic equipment record. Use CamelCase field names as shown in the schema.
+
+    ```bash
+    curl -X POST "https://api.example.com/api/balistico" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "Nombre del resguardante": "CARLOS MENDEZ REYES",
+        "Unidad": 5,
+        "Descripción": "ESCUDO BALÍSTICO",
+        "Marca": "POINT BLANK",
+        "Modelo": "DEFENDER",
+        "No. Serie": "PB-2023-0042",
+        "Observaciones": "Nuevo, sin uso"
+      }'
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Equipo balístico creado exitosamente",
+      "data": {
+        "_id": "64c3d4e5f6a7b8c9d0e1f2a4",
+        "Nombre del resguardante": "CARLOS MENDEZ REYES",
+        "Unidad": 5,
+        "Descripción": "ESCUDO BALÍSTICO"
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="PUT /api/balistico/:id — Replace a record">
+
+    Replaces the specified fields of a ballistic equipment record. The controller applies `$set` internally, so only the fields you provide are updated.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to update.
+    </ParamField>
+
+    ```bash
+    curl -X PUT "https://api.example.com/api/balistico/64c3d4e5f6a7b8c9d0e1f2a3" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "Unidad": 8,
+        "Observaciones": "2 unidades en reparación"
+      }'
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Equipo balístico actualizado exitosamente",
+      "data": {
+        "_id": "64c3d4e5f6a7b8c9d0e1f2a3",
+        "Unidad": 8,
+        "Observaciones": "2 unidades en reparación"
+      }
+    }
+    ```
+
+  </Accordion>
+
+  <Accordion title="PATCH /api/balistico/:id — Partial update">
+
+    Behaves identically to `PUT`. Both methods apply `$set` on the fields you provide, leaving all other fields unchanged.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to update.
+    </ParamField>
+
+    ```bash
+    curl -X PATCH "https://api.example.com/api/balistico/64c3d4e5f6a7b8c9d0e1f2a3" \
+      -H "Content-Type: application/json" \
+      -d '{"Observaciones": "Revisión completada"}'
+    ```
+
+  </Accordion>
+
+  <Accordion title="DELETE /api/balistico/:id — Delete a record">
+
+    Permanently deletes the ballistic equipment record. Returns `404` if the record is not found.
+
+    <ParamField path="id" type="string" required>
+      MongoDB ObjectId of the document to delete.
+    </ParamField>
+
+    ```bash
+    curl -X DELETE "https://api.example.com/api/balistico/64c3d4e5f6a7b8c9d0e1f2a3"
+    ```
+
+    ```json
+    {
+      "success": true,
+      "message": "Equipo balístico eliminado exitosamente",
+      "data": { "_id": "64c3d4e5f6a7b8c9d0e1f2a3" }
+    }
+    ```
+
+  </Accordion>
+
+</AccordionGroup>
+
+---
+
+## Field schema
+
+The table below documents every field in the `bienes_generales_equipo_balistico` collection.
+
+| Field | Type | Notes |
+|---|---|---|
+| `_id` | ObjectId | Auto-generated by MongoDB. |
+| `Nombre del resguardante` | string | Full name of the custodian (CamelCase, unlike muebles/computo). |
+| `Unidad` | number | **Quantity of physical units** in this record, not an administrative department. |
+| `Descripción` | string | Equipment type description (e.g., `CHALECOS PLAQUERO`, `CASCO BALÍSTICO`). Used to group records in stats. |
+| `Marca` | string | Brand. `S/M` when not applicable. |
+| `Modelo` | string | Model. `S/M` when not applicable. |
+| `No. Serie` | string | Serial number. `S/F` when not applicable. |
+| `Observaciones` | string | Free-text observations about the equipment's condition or status. |
+
+<Tip>
+  When building aggregate queries directly against MongoDB, group on `"Descripción"` and sum `"Unidad"` to replicate the same breakdown that the `/stats` endpoint provides.
+</Tip>

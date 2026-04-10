@@ -1,0 +1,62 @@
+---
+title: "About Patrimonio Municipal REST API"
+description: "A Node.js + Express REST API for managing municipal assets across 7 MongoDB collections, with CRUD, filtering, global search, stats, and pagination."
+---
+
+The Patrimonio Municipal REST API is a microservice built with **Node.js**, **Express**, and **Mongoose** for the H. Ayuntamiento de Tula de Allende, Hidalgo. It gives municipal administrators a single, consistent HTTP interface to create, read, update, and delete asset records across every category of government property — from office furniture and computing equipment to vehicles, real estate, and ballistic gear. The service is designed to deploy on [Render](https://render.com) and is backed by **MongoDB Atlas**.
+
+## What the service covers
+
+The API organizes municipal assets into **7 MongoDB collections**, each exposed under its own base route:
+
+<CardGroup cols={2}>
+  <Card title="Muebles" icon="couch" href="/api/muebles">
+    General office furniture — desks, chairs, shelving. Collection: `bienes_generales_muebles`.
+  </Card>
+  <Card title="Cómputo" icon="laptop" href="/api/computo">
+    Computing and technology equipment. Collection: `bienes_generales_computo`.
+  </Card>
+  <Card title="Balístico" icon="shield" href="/api/balistico">
+    Ballistic gear and vests. Collection: `bienes_generales_equipo_balistico`.
+  </Card>
+  <Card title="Inmuebles" icon="building" href="/api/inmuebles">
+    Municipal real estate and land parcels. Collection: `bienes_generales_inmuebles`.
+  </Card>
+  <Card title="Vehículos" icon="car" href="/api/vehiculos">
+    Municipal vehicle fleet. Collection: `bienes_generales_parque_vehicular`.
+  </Card>
+  <Card title="Control" icon="lock" href="/api/control">
+    Assets under special control (e.g. radios). Collection: `bienes_control`.
+  </Card>
+  <Card title="Catálogo" icon="book" href="/api/catalogo">
+    Harmonized classification catalog. Collection: `bienes_generales_catalogo`.
+  </Card>
+</CardGroup>
+
+## Key capabilities
+
+Every collection exposes a uniform set of operations:
+
+| Capability | Detail |
+|---|---|
+| **Full CRUD** | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` per collection |
+| **Dynamic filtering** | Specialized query params per collection (e.g. `?unidad=`, `?marca=`, `?condicion=`) |
+| **Free-text search** | `?q=texto` searches all string fields within a collection |
+| **Global search** | `GET /api/search?q=texto` searches across all 6 asset collections simultaneously, returning up to 10 results each |
+| **Statistics** | `GET /api/{collection}/stats` uses MongoDB aggregation to return breakdowns by condition, brand, unit, and more |
+| **Pagination** | All list endpoints accept `?page=` and `?limit=` (default 50, max 200 per page) |
+
+The service is built around a generic `crudFactory` that generates controllers from a Mongoose model and a list of searchable fields, making it straightforward to add new collections in the future.
+
+## Stack at a glance
+
+- **Runtime:** Node.js 20.x with ES Modules (`"type": "module"`)
+- **Framework:** Express 4.x
+- **ODM:** Mongoose 7.x
+- **Database:** MongoDB Atlas (`PatrimonioDB`)
+- **HTTP logging:** morgan (`dev` in development, `combined` in production)
+- **Deployment:** Render (PaaS)
+
+<Note>
+  Field names in the underlying MongoDB collections come directly from the original municipal data system. Several fields contain **trailing spaces** (e.g. `"FECHA DE ADQUISICIÓN "`, `"CONDICIÓN FÍSICA DEL BIEN "`, `"CLAVE "`), **accented uppercase letters** (e.g. `"MatrÍcula"`), and **typos** (e.g. `"OBSERVACIÓNES"`). You must use the exact field name — including any trailing space — whenever you construct a `POST`, `PUT`, or `PATCH` body, or reference a raw MongoDB field. See the README anomaly table for the full list.
+</Note>

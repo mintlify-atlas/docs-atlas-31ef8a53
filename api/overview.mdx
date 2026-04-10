@@ -1,0 +1,126 @@
+---
+title: "API Reference — Patrimonio Municipal REST API"
+description: "REST API for managing municipal assets over a base URL of /api. Returns JSON envelopes with pagination, error codes, and seven asset collections."
+---
+
+The Patrimonio Municipal REST API is a Node.js/Express service that exposes seven MongoDB collections as RESTful resources under the `/api` prefix. Every response follows a consistent JSON envelope so you can handle success and error cases the same way regardless of which collection you query. The base URL in local development is `http://localhost:3000`; in production the service is deployed on Render at the URL configured in your environment.
+
+## Response envelopes
+
+### List endpoints
+
+When you call `GET /api/{collection}`, the response wraps the array of documents together with pagination metadata:
+
+```json
+{
+  "success": true,
+  "total": 1240,
+  "page": 1,
+  "limit": 50,
+  "pages": 25,
+  "data": [...]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `success` | boolean | `true` on every 2xx response |
+| `total` | number | Total documents matching the current filter |
+| `page` | number | Current page number (1-indexed) |
+| `limit` | number | Records returned per page (max 200) |
+| `pages` | number | Total number of pages (`ceil(total / limit)`) |
+| `data` | array | Array of document objects |
+
+### Single-item endpoints
+
+`GET /api/{collection}/:id` and write operations return a single-document envelope:
+
+```json
+{ "success": true, "data": { ... } }
+```
+
+## Error responses
+
+All errors share the same shape. `success` is always `false` and `message` is a human-readable description in Spanish.
+
+```json
+{ "success": false, "message": "Documento no encontrado" }
+```
+
+| Status | Trigger |
+|--------|---------|
+| `400` | Invalid MongoDB ObjectId (`CastError`) or missing required query param (e.g., `q` absent on `/api/search`) |
+| `404` | Document not found by the requested `_id`, or route not registered |
+| `500` | Unhandled server or database error |
+
+<Note>
+  Field names in the underlying MongoDB collections preserve the original municipal system's conventions, including trailing spaces, mixed casing, and accented uppercase letters. Pass exact field names in request bodies and query filters.
+</Note>
+
+## Available collections
+
+The table below maps each API path to its MongoDB collection and the type of asset it stores.
+
+| Base path | Collection | Description |
+|-----------|------------|-------------|
+| `/api/muebles` | `bienes_generales_muebles` | Office furniture |
+| `/api/computo` | `bienes_generales_computo` | Computing equipment |
+| `/api/balistico` | `bienes_generales_equipo_balistico` | Ballistic gear |
+| `/api/inmuebles` | `bienes_generales_inmuebles` | Real estate |
+| `/api/vehiculos` | `bienes_generales_parque_vehicular` | Vehicle fleet |
+| `/api/control` | `bienes_control` | Controlled assets |
+| `/api/catalogo` | `bienes_generales_catalogo` | Harmonized catalog |
+
+## CRUD operations
+
+Every collection exposes the same seven operations. Replace `{collection}` with any base path from the table above.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/{collection}` | List all records — paginated and filtered |
+| `GET` | `/api/{collection}/stats` | Aggregation statistics for the collection |
+| `GET` | `/api/{collection}/:id` | Single record by MongoDB ObjectId |
+| `POST` | `/api/{collection}` | Create a new record |
+| `PUT` | `/api/{collection}/:id` | Replace an existing record |
+| `PATCH` | `/api/{collection}/:id` | Partial update (identical behavior to `PUT`) |
+| `DELETE` | `/api/{collection}/:id` | Delete a record |
+
+### Common query parameters (list endpoint)
+
+You can pass the following parameters on any `GET /api/{collection}` request:
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `q` | string | — | Free-text search across all indexed string fields in the collection |
+| `page` | number | `1` | Page number (minimum 1) |
+| `limit` | number | `50` | Records per page (maximum 200) |
+
+<Tip>
+  Each collection also accepts specialized filter parameters (e.g., `marca`, `unidad`, `condicion`) that map to exact MongoDB fields. Refer to the individual collection pages for the full list.
+</Tip>
+
+## Collection pages
+
+<CardGroup cols={2}>
+  <Card title="Muebles" icon="chair-office" href="/api/muebles">
+    Office furniture — `bienes_generales_muebles`
+  </Card>
+  <Card title="Cómputo" icon="laptop" href="/api/computo">
+    Computing equipment — `bienes_generales_computo`
+  </Card>
+  <Card title="Balístico" icon="shield" href="/api/balistico">
+    Ballistic gear — `bienes_generales_equipo_balistico`
+  </Card>
+  <Card title="Inmuebles" icon="building" href="/api/inmuebles">
+    Real estate — `bienes_generales_inmuebles`
+  </Card>
+  <Card title="Vehículos" icon="car" href="/api/vehiculos">
+    Vehicle fleet — `bienes_generales_parque_vehicular`
+  </Card>
+  <Card title="Control" icon="lock" href="/api/control">
+    Controlled assets — `bienes_control`
+  </Card>
+  <Card title="Catálogo" icon="book" href="/api/catalogo">
+    Harmonized catalog — `bienes_generales_catalogo`
+  </Card>
+</CardGroup>
